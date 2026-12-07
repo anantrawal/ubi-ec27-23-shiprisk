@@ -1,0 +1,63 @@
+# ── Environment & Secrets ──────────────────────────────────────────
+.env
+.env.*
+!.env.example
+
+# ── Python ─────────────────────────────────────────────────────────
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+.Python
+*.egg-info/
+dist/
+build/
+.eggs/
+.venv/
+venv/
+env/
+*.egg
+pip-log.txt
+pip-delete-this-directory.txt
+.pytest_cache/
+.coverage
+htmlcov/
+.mypy_cache/
+.ruff_cache/
+
+# ── Node / Frontend ────────────────────────────────────────────────
+node_modules/
+dist/
+.next/
+.nuxt/
+*.local
+
+# ── Docker ─────────────────────────────────────────────────────────
+# (keep Dockerfiles; ignore generated volumes)
+postgres_data/
+ollama_data/
+
+# ── Data files (large) ─────────────────────────────────────────────
+*.parquet
+*.delta
+data/raw/
+data/bronze/
+data/silver/
+data/gold/
+!data/sample/
+
+# ── IDEs ───────────────────────────────────────────────────────────
+.idea/
+.vscode/
+*.swp
+*.swo
+.DS_Store
+Thumbs.db
+
+# ── Logs ───────────────────────────────────────────────────────────
+*.log
+logs/
+
+# ── Misc ───────────────────────────────────────────────────────────
+*.bak
+*.tmp

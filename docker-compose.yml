@@ -1,0 +1,112 @@
+version: "3.9"
+
+# ═══════════════════════════════════════════════════════════════════
+#  ShipRisk – Docker Compose
+#  Starts: postgres, backend, frontend, pipeline-runner, ollama
+#
+#  Usage:
+#    cp .env.example .env        # fill in your values
+#    docker compose up --build   # first run (builds images)
+#    docker compose up           # subsequent runs
+# ═══════════════════════════════════════════════════════════════════
+
+services:
+
+  # ── PostgreSQL + pgvector ────────────────────────────────────────
+  postgres:
+    image: ankane/pgvector:latest
+    container_name: shiprisk_postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./infra/postgres/init.sql:/docker-entrypoint-initdb.d/01_init.sql
+    healthcheck:
+      test: [ "CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}" ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ── FastAPI Backend ──────────────────────────────────────────────
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: shiprisk_backend
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      POSTGRES_HOST: postgres
+      OLLAMA_BASE_URL: http://ollama:11434
+    ports:
+      - "8000:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      ollama:
+        condition: service_started
+    volumes:
+      - ./data:/app/data
+      - ./ai:/app/ai
+    healthcheck:
+      test: [ "CMD", "curl", "-f", "http://localhost:8000/health" ]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+  # ── React Frontend ───────────────────────────────────────────────
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: shiprisk_frontend
+    restart: unless-stopped
+    environment:
+      VITE_API_BASE_URL: http://localhost:8000
+    ports:
+      - "5173:80"
+    depends_on:
+      - backend
+
+  # ── Data Pipeline Runner ─────────────────────────────────────────
+  pipeline:
+    build:
+      context: ./pipelines
+      dockerfile: Dockerfile
+    container_name: shiprisk_pipeline
+    restart: "no" # runs once; re-run manually with docker compose run pipeline
+    env_file: .env
+    environment:
+      POSTGRES_HOST: postgres
+    depends_on:
+      postgres:
+        condition: service_healthy
+    volumes:
+      - ./data:/app/data
+
+  # ── Ollama (local LLM + embeddings) ─────────────────────────────
+  ollama:
+    image: ollama/ollama:latest
+    container_name: shiprisk_ollama
+    restart: unless-stopped
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama_data:/root/.ollama
+    # GPU support (uncomment if you have NVIDIA GPU + nvidia-container-toolkit)
+    # deploy:
+    #   resources:
+    #     reservations:
+    #       devices:
+    #         - driver: nvidia
+    #           count: 1
+    #           capabilities: [gpu]
+
+volumes:
+  postgres_data:
+  ollama_data:
