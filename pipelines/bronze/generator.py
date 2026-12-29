@@ -10,7 +10,6 @@ Seeded for full reproducibility (AC-01).
 
 import json
 import random
-import uuid
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -83,6 +82,12 @@ DISRUPTION_LOCATIONS = [
 ]
 
 
+def _now() -> datetime:
+    """Anchor 'now' to midnight UTC so the same seed gives identical output (AC-01)."""
+    n = datetime.now(timezone.utc)
+    return n.replace(hour=0, minute=0, second=0, microsecond=0)
+
+
 def _rand_dt(base: datetime, min_hours: float, max_hours: float) -> datetime:
     offset = timedelta(hours=random.uniform(min_hours, max_hours))
     return base + offset
@@ -100,7 +105,7 @@ def _make_shipment(idx: int, is_in_transit: bool, disrupted_lanes: set) -> dict:
     else:
         days_ago = random.uniform(avg_days + 1, 730)
 
-    now = datetime.now(timezone.utc)
+    now = _now()
     planned_departure = now - timedelta(days=days_ago)
     planned_arrival = planned_departure + timedelta(days=avg_days)
 
@@ -161,7 +166,7 @@ def _make_milestones(shipment: dict) -> list:
         planned_time = planned_dep + timedelta(hours=step * i)
 
         # For in-transit: only past milestones have actual times
-        now = datetime.now(timezone.utc)
+        now = _now()
         if shipment["is_in_transit"] and planned_time > now:
             actual_time = None
         else:
@@ -184,7 +189,7 @@ def _make_milestones(shipment: dict) -> list:
 
 def _make_disruptions(n: int = 300) -> list:
     disruptions = []
-    now = datetime.now(timezone.utc)
+    now = _now()
 
     for i in range(n):
         d_type = random.choice(DISRUPTION_TYPES)
@@ -192,10 +197,11 @@ def _make_disruptions(n: int = 300) -> list:
         severity = random.randint(1, 5)
 
         # Mix of past, current and future disruptions
-        offset_days = random.uniform(-90, 30)
+        offset_days = random.uniform(-730, 30)
         start = (now + timedelta(days=offset_days)).date()
-        duration = random.randint(1, 14)
-        end = start + timedelta(days=duration) if random.random() > 0.2 else None
+        duration = random.randint(1, 7)
+        open_ended = offset_days > -2 and random.random() < 0.4  # only just-started events can be ongoing
+        end = None if open_ended else start + timedelta(days=duration)
 
         disruptions.append({
             "disruption_id": f"DIS-{i+1:04d}",
@@ -230,7 +236,7 @@ def generate(
 
     # Which lanes are currently disrupted? (affects delay probability)
     from datetime import date
-    today = date.today()
+    today = _now().date()
     disrupted_lanes = set()
     for d in disruptions:
         end = date.fromisoformat(d["end_date"]) if d["end_date"] else today + timedelta(days=999)

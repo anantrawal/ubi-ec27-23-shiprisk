@@ -42,7 +42,7 @@ services:
     env_file: .env
     environment:
       POSTGRES_HOST: postgres
-      OLLAMA_BASE_URL: http://ollama:11434
+      OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://ollama:11434}
     ports:
       - "8000:8000"
     depends_on:
@@ -79,6 +79,7 @@ services:
       context: ./pipelines
       dockerfile: Dockerfile
     container_name: shiprisk_pipeline
+    profiles: ["tools"]   # run on demand: docker compose run --rm pipeline
     restart: "no" # runs once; re-run manually with docker compose run pipeline
     env_file: .env
     environment:
@@ -95,7 +96,7 @@ services:
     container_name: shiprisk_ollama
     restart: unless-stopped
     ports:
-      - "11434:11434"
+      - "11435:11434"
     volumes:
       - ollama_data:/root/.ollama
     # GPU support (uncomment if you have NVIDIA GPU + nvidia-container-toolkit)

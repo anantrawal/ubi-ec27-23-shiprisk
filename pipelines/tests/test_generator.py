@@ -89,7 +89,6 @@ def test_disrupted_lanes_have_higher_delay_rate():
     today = date.today()
     disrupted_locations = set()
     for d in disrs:
-        from datetime import datetime
         start = date.fromisoformat(d["start_date"])
         end = date.fromisoformat(d["end_date"]) if d["end_date"] else date(9999, 1, 1)
         if start <= today <= end:
@@ -123,7 +122,7 @@ def test_non_disrupted_lanes_lower_delay():
     """AC-02 (negative case): Non-disrupted lanes must have lower delay rate."""
     with tempfile.TemporaryDirectory() as tmp:
         with patch("bronze.generator.BRONZE_DIR", Path(tmp)):
-            from bronze.generator import generate, LANES
+            from bronze.generator import generate
             generate(n_historical=3000, n_in_transit=50, n_disruptions=5, seed=99)
             data = json.loads((Path(tmp) / "shipments.json").read_text())
 

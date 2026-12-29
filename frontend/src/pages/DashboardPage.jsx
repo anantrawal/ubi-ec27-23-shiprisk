@@ -21,6 +21,7 @@ function StatCard({ label, value, sub, color }) {
 
 export default function DashboardPage() {
   const [data, setData] = useState(null)
+  const [summary, setSummary] = useState(null)
   const [loading, setLoading] = useState(true)
   const [filters, setFilters] = useState({ risk_level: '', carrier: '', mode: '', page: 1 })
   const navigate = useNavigate()
@@ -43,11 +44,11 @@ export default function DashboardPage() {
 
   useEffect(() => { fetchData() }, [fetchData])
 
-  const counts = data?.items?.reduce((acc, s) => {
-    const rl = s.risk_score?.risk_level || 'low'
-    acc[rl] = (acc[rl] || 0) + 1
-    return acc
-  }, {}) || {}
+  useEffect(() => {
+    api.getSummary().then(({ data: s }) => setSummary(s)).catch(() => {})
+  }, [])
+
+  const counts = summary || {}
 
   return (
     <div>
@@ -60,7 +61,7 @@ export default function DashboardPage() {
 
       {/* Stat cards */}
       <div style={{ display: 'flex', gap: '1rem', marginBottom: '1.5rem', flexWrap: 'wrap' }}>
-        <StatCard label="Total At-Risk" value={data?.total ?? '—'} />
+        <StatCard label="Total At-Risk" value={summary?.total ?? '—'} />
         <StatCard label="Critical" value={counts.critical ?? 0} color="var(--danger)" />
         <StatCard label="High" value={counts.high ?? 0} color="var(--high)" />
         <StatCard label="Medium" value={counts.medium ?? 0} color="var(--medium)" />

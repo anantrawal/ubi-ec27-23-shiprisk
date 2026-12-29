@@ -1,5 +1,6 @@
 from typing import Optional
 from fastapi import APIRouter, Depends, Query
+from sqlalchemy import func
 from sqlalchemy.orm import Session, joinedload
 
 from core.dependencies import get_current_user
@@ -39,7 +40,7 @@ def get_at_risk_shipments(
     if mode:
         q = q.filter(Shipment.mode == mode)
 
-    q = q.order_by(RiskScore.score.desc())
+    q = q.order_by(RiskScore.score.desc(), Shipment.planned_arrival.asc())
 
     total = q.count()
     items = q.offset((page - 1) * page_size).limit(page_size).all()
@@ -51,6 +52,24 @@ def get_at_risk_shipments(
         page_size=page_size,
         pages=math.ceil(total / page_size),
     )
+
+
+@router.get("/summary")
+def get_risk_summary(
+    db: Session = Depends(get_db),
+    _: User = Depends(get_current_user),
+):
+    """GET /shipments/summary - in-transit shipment counts per risk level."""
+    rows = (
+        db.query(RiskScore.risk_level, func.count(RiskScore.id))
+        .join(Shipment, Shipment.id == RiskScore.shipment_id)
+        .filter(Shipment.is_in_transit.is_(True))
+        .group_by(RiskScore.risk_level)
+        .all()
+    )
+    counts = {"critical": 0, "high": 0, "medium": 0, "low": 0}
+    counts.update({level: n for level, n in rows})
+    return {"total": sum(counts.values()), **counts}
 
 
 @router.get("/{shipment_id}", response_model=ShipmentDetail)

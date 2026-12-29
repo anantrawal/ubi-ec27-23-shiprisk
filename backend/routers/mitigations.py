@@ -5,7 +5,7 @@ from sqlalchemy.orm import Session
 from core.dependencies import get_current_user, require_lead
 from db.session import get_db
 from models.orm import Mitigation, AuditLog, Shipment, User
-from models.schemas import MitigationCreate, MitigationOut, ApprovalRequest
+from models.schemas import MitigationOut, ApprovalRequest
 from typing import List
 
 router = APIRouter(prefix="/mitigations", tags=["mitigations"])
@@ -22,13 +22,19 @@ def recommend_mitigation(
     Triggers the LangGraph Mitigation Agent and stores its recommendation as PENDING.
     Agent output is a draft only — no action is taken until Lead approves (AC-05).
     """
-    from services.agent_service import run_mitigation_agent
+    from services.agent_service import AgentError, run_mitigation_agent
 
     shipment = db.query(Shipment).filter(Shipment.shipment_id == shipment_id).first()
     if not shipment:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Shipment not found")
 
-    result = run_mitigation_agent(shipment_id=shipment_id, db=db)
+    try:
+        result = run_mitigation_agent(shipment_id=shipment_id, db=db)
+    except AgentError as e:
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail=f"Mitigation agent unavailable: {e}",
+        )
 
     mitigation = Mitigation(
         shipment_id=shipment.id,

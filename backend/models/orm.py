@@ -1,11 +1,9 @@
 """SQLAlchemy ORM models mirroring the PostgreSQL schema."""
 
 import enum
-from datetime import datetime
-from typing import Optional
 
 from sqlalchemy import (
-    BigInteger, Boolean, CheckConstraint, Column, Date, DateTime,
+    BigInteger, Boolean, Column, Date, DateTime,
     Enum, ForeignKey, Integer, JSON, Numeric, String, Text, func,
 )
 from sqlalchemy.orm import relationship

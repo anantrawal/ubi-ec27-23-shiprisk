@@ -8,7 +8,6 @@ from fastapi import FastAPI, Request, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from core.config import settings
 from db.session import engine
 from models.orm import Base
 from routers import auth, shipments, lanes, mitigations, chat

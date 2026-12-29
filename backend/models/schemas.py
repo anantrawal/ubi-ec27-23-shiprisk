@@ -3,7 +3,7 @@
 from datetime import date, datetime
 from typing import Any, List, Optional
 
-from pydantic import BaseModel, EmailStr, field_validator
+from pydantic import BaseModel
 
 
 # ── Auth ─────────────────────────────────────────────────────────────

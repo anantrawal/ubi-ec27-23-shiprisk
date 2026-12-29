@@ -1,30 +1,41 @@
 """
 ShipRisk – RAG Service
-Embeds the question, retrieves top-k chunks from PostgreSQL/pgvector,
-builds a cited prompt, and calls Ollama for a grounded answer.
+Uses Ollama for embeddings, PostgreSQL for chunk storage.
+Cosine similarity computed in Python for compatibility without pgvector.
 Every answer includes source citations (AC-04).
 Out-of-corpus questions receive a 'not found' response (AC-12).
 """
 
-import os
+import json
+import math
 from typing import List
 
+import httpx
 import psycopg2
 import psycopg2.extras
-from sentence_transformers import SentenceTransformer
 
 from core.config import settings
 from models.schemas import ChatResponse, CitationOut
 
-# Load embedding model once at startup
-_embed_model = None
+
+def _get_embedding(text: str) -> list:
+    """Get embedding vector from Ollama."""
+    response = httpx.post(
+        f"{settings.OLLAMA_BASE_URL}/api/embeddings",
+        json={"model": settings.OLLAMA_EMBED_MODEL, "prompt": text},
+        timeout=60,
+    )
+    response.raise_for_status()
+    return response.json()["embedding"]
 
 
-def _get_embed_model() -> SentenceTransformer:
-    global _embed_model
-    if _embed_model is None:
-        _embed_model = SentenceTransformer("nomic-ai/nomic-embed-text-v1", trust_remote_code=True)
-    return _embed_model
+def _cosine_similarity(a: list, b: list) -> float:
+    dot = sum(x * y for x, y in zip(a, b))
+    mag_a = math.sqrt(sum(x * x for x in a))
+    mag_b = math.sqrt(sum(x * x for x in b))
+    if mag_a == 0 or mag_b == 0:
+        return 0.0
+    return dot / (mag_a * mag_b)
 
 
 def _db_conn():
@@ -39,32 +50,48 @@ def _db_conn():
 
 def _retrieve(question: str, top_k: int = None) -> List[dict]:
     top_k = top_k or settings.TOP_K_RETRIEVAL
-    model = _get_embed_model()
-    embedding = model.encode(question, normalize_embeddings=True).tolist()
+    query_embedding = _get_embedding(question)
 
     conn = _db_conn()
     cur = conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
     try:
         cur.execute("""
-            SELECT id, doc_name, section, chunk_index, content,
-                   1 - (embedding <=> %s::vector) AS similarity
+            SELECT id, doc_name, section, chunk_index, content, embedding
             FROM document_chunks
-            ORDER BY embedding <=> %s::vector
-            LIMIT %s
-        """, (embedding, embedding, top_k))
+        """)
         rows = cur.fetchall()
-        return [dict(r) for r in rows]
     finally:
         cur.close()
         conn.close()
 
+    if not rows:
+        return []
+
+    # Compute cosine similarity in Python
+    scored = []
+    for row in rows:
+        try:
+            emb = json.loads(row["embedding"]) if isinstance(row["embedding"], str) else row["embedding"]
+            sim = _cosine_similarity(query_embedding, emb)
+            scored.append({**dict(row), "similarity": sim})
+        except Exception:
+            continue
+
+    scored.sort(key=lambda x: x["similarity"], reverse=True)
+    return scored[:top_k]
+
 
 def _call_ollama(prompt: str) -> str:
-    import httpx
     response = httpx.post(
         f"{settings.OLLAMA_BASE_URL}/api/generate",
-        json={"model": settings.OLLAMA_LLM_MODEL, "prompt": prompt, "stream": False},
-        timeout=120,
+        json={
+            "model": settings.OLLAMA_LLM_MODEL,
+            "prompt": prompt,
+            "stream": False,
+            "keep_alive": "30m",
+            "options": {"num_predict": 350, "temperature": 0.2},
+        },
+        timeout=600,
     )
     response.raise_for_status()
     return response.json()["response"].strip()
@@ -76,23 +103,24 @@ NOT_FOUND_RESPONSE = (
     "to answer this question."
 )
 
-SIMILARITY_THRESHOLD = 0.3  # below this → treat as unanswerable (AC-12)
+SIMILARITY_THRESHOLD = 0.3
 
 
 def ask_rag(question: str) -> ChatResponse:
-    chunks = _retrieve(question)
+    try:
+        chunks = _retrieve(question, top_k=4)
+    except Exception as e:
+        return ChatResponse(answer=f"RAG service error: {e}", citations=[])
 
-    # If top result is below threshold → unanswerable (AC-12)
     if not chunks or chunks[0]["similarity"] < SIMILARITY_THRESHOLD:
         return ChatResponse(answer=NOT_FOUND_RESPONSE, citations=[])
 
-    # Build context block
     context_parts = []
     citations = []
     for i, chunk in enumerate(chunks):
         context_parts.append(
             f"[Source {i+1}: {chunk['doc_name']}"
-            + (f", {chunk['section']}" if chunk["section"] else "")
+            + (f", {chunk['section']}" if chunk.get("section") else "")
             + f"]\n{chunk['content']}"
         )
         citations.append(CitationOut(
@@ -103,7 +131,6 @@ def ask_rag(question: str) -> ChatResponse:
         ))
 
     context = "\n\n".join(context_parts)
-
     prompt = f"""You are a logistics control tower assistant for ShipRisk.
 Answer ONLY using the provided source documents. If the answer is not in the sources, say so clearly.
 Always reference the source(s) you used.

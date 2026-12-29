@@ -33,6 +33,7 @@ export const api = {
 
   // Shipments
   getAtRisk: (params) => client.get('/shipments/at-risk', { params }),
+  getSummary: () => client.get('/shipments/summary'),
   getShipment: (id) => client.get(`/shipments/${id}`),
 
   // Lanes
