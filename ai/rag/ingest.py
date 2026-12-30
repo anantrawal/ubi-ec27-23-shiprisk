@@ -3,7 +3,9 @@ ShipRisk – RAG Ingestion Script
 Uses Ollama for embeddings (nomic-embed-text).
 Stores embeddings as JSON text in PostgreSQL.
 """
-import json, os, sys
+import json
+import os
+import sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent.parent.parent / "backend"))
 

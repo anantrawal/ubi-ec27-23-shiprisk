@@ -4,7 +4,7 @@ import enum
 
 from sqlalchemy import (
     BigInteger, Boolean, Column, Date, DateTime,
-    Enum, ForeignKey, Integer, JSON, Numeric, String, Text, func,
+    Enum, ForeignKey, Integer, JSON, Numeric, String, Text, UniqueConstraint, func,
 )
 from sqlalchemy.orm import relationship
 
@@ -143,6 +143,7 @@ class RiskScore(Base):
 
 class LanePerformance(Base):
     __tablename__ = "lane_performance"
+    __table_args__ = (UniqueConstraint("lane_id", "computed_date", name="uq_lane_perf_lane_date"),)
     id = Column(Integer, primary_key=True)
     lane_id = Column(Integer, ForeignKey("lanes.id"), nullable=False)
     computed_date = Column(Date, nullable=False)
@@ -173,7 +174,7 @@ class Mitigation(Base):
 
 class AuditLog(Base):
     __tablename__ = "audit_log"
-    id = Column(BigInteger, primary_key=True)
+    id = Column(BigInteger().with_variant(Integer, "sqlite"), primary_key=True)
     entity_type = Column(String(50), nullable=False)
     entity_id = Column(Integer, nullable=False)
     action = Column(String(100), nullable=False)

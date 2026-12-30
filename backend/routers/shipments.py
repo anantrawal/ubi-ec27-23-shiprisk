@@ -30,7 +30,7 @@ def get_at_risk_shipments(
             joinedload(Shipment.risk_score),
         )
         .join(RiskScore, Shipment.id == RiskScore.shipment_id)
-        .filter(Shipment.is_in_transit == True)
+        .filter(Shipment.is_in_transit.is_(True))
     )
 
     if risk_level:

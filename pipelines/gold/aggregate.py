@@ -106,9 +106,12 @@ def compute_risk_scores(shipments: pd.DataFrame, disruptions: pd.DataFrame,
     in_transit["score"] = in_transit.apply(score_row, axis=1)
 
     def risk_level(s):
-        if s >= 75: return "critical"
-        if s >= 50: return "high"
-        if s >= 25: return "medium"
+        if s >= 75:
+            return "critical"
+        if s >= 50:
+            return "high"
+        if s >= 25:
+            return "medium"
         return "low"
 
     in_transit["risk_level"] = in_transit["score"].apply(risk_level)

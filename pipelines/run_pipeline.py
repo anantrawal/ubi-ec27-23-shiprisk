@@ -9,21 +9,20 @@ Usage:
 import argparse
 import uuid
 from datetime import datetime, timezone
+from pathlib import Path
 
+import pandas as pd
 from dotenv import load_dotenv
 
-load_dotenv()
-
 from bronze.generator import generate
-from silver.transform import run as silver_run
 from gold.aggregate import (
     compute_lane_performance,
     compute_risk_scores,
     load_to_postgres,
 )
+from silver.transform import run as silver_run
 
-import pandas as pd
-from pathlib import Path
+load_dotenv()
 
 SILVER_DIR = Path(__file__).parent.parent / "data" / "silver"
 
