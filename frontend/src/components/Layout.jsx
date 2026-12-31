@@ -17,20 +17,17 @@ export default function Layout() {
   const handleLogout = () => { logout(); navigate('/login') }
 
   return (
-    <div style={{ display: 'flex', minHeight: '100vh' }}>
+    <div className="app-shell">
       {/* Sidebar */}
-      <aside style={{
-        width: 220, background: 'var(--bg-secondary)', borderRight: '1px solid var(--border)',
-        display: 'flex', flexDirection: 'column', padding: '1.5rem 0',
-      }}>
-        <div style={{ padding: '0 1.25rem 1.5rem', borderBottom: '1px solid var(--border)' }}>
+      <aside className="sidebar">
+        <div className="sidebar-brand">
           <div style={{ fontSize: '1.1rem', fontWeight: 700, color: 'var(--accent)' }}>⚓ ShipRisk</div>
           <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', marginTop: 4 }}>
             {user?.username} · <span style={{ textTransform: 'capitalize' }}>{user?.role}</span>
           </div>
         </div>
 
-        <nav style={{ flex: 1, padding: '1rem 0.75rem' }}>
+        <nav className="sidebar-nav">
           {navItems.map(item => (
             (item.leadOnly && user?.role !== 'lead') ? null : (
               <NavLink key={item.to} to={item.to} style={({ isActive }) => ({
@@ -46,22 +43,21 @@ export default function Layout() {
           ))}
         </nav>
 
-        <div style={{ padding: '1rem 1.25rem', borderTop: '1px solid var(--border)' }}>
+        <div className="sidebar-actions">
           <button
             onClick={() => setChatOpen(o => !o)}
             className="btn-primary"
-            style={{ width: '100%', marginBottom: 8 }}
           >
             💬 AI Assistant
           </button>
-          <button onClick={handleLogout} className="btn-secondary" style={{ width: '100%' }}>
+          <button onClick={handleLogout} className="btn-secondary">
             Logout
           </button>
         </div>
       </aside>
 
       {/* Main content */}
-      <main style={{ flex: 1, padding: '2rem', overflowY: 'auto' }}>
+      <main className="main-content">
         <Outlet />
       </main>
 

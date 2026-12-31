@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { api } from '../api/client'
+import ErrorState from '../components/ErrorState'
 
 const RISK_LEVELS = ['', 'critical', 'high', 'medium', 'low']
 const MODES = ['', 'sea', 'air', 'road', 'rail', 'multimodal']
@@ -11,7 +12,7 @@ function RiskBadge({ level }) {
 
 function StatCard({ label, value, sub, color }) {
   return (
-    <div className="card" style={{ flex: 1 }}>
+    <div className="card" style={{ flex: '1 1 130px' }}>
       <div style={{ color: 'var(--text-secondary)', fontSize: '0.75rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>{label}</div>
       <div style={{ fontSize: '2rem', fontWeight: 700, color: color || 'var(--text-primary)', margin: '0.25rem 0' }}>{value}</div>
       {sub && <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>{sub}</div>}
@@ -23,11 +24,13 @@ export default function DashboardPage() {
   const [data, setData] = useState(null)
   const [summary, setSummary] = useState(null)
   const [loading, setLoading] = useState(true)
+  const [error, setError] = useState(false)
   const [filters, setFilters] = useState({ risk_level: '', carrier: '', mode: '', page: 1 })
   const navigate = useNavigate()
 
   const fetchData = useCallback(async () => {
     setLoading(true)
+    setError(false)
     try {
       const params = { page: filters.page, page_size: 20 }
       if (filters.risk_level) params.risk_level = filters.risk_level
@@ -35,8 +38,8 @@ export default function DashboardPage() {
       if (filters.mode) params.mode = filters.mode
       const { data: result } = await api.getAtRisk(params)
       setData(result)
-    } catch (e) {
-      console.error(e)
+    } catch {
+      setError(true)
     } finally {
       setLoading(false)
     }
@@ -61,11 +64,11 @@ export default function DashboardPage() {
 
       {/* Stat cards */}
       <div style={{ display: 'flex', gap: '1rem', marginBottom: '1.5rem', flexWrap: 'wrap' }}>
-        <StatCard label="Total At-Risk" value={summary?.total ?? '—'} />
-        <StatCard label="Critical" value={counts.critical ?? 0} color="var(--danger)" />
-        <StatCard label="High" value={counts.high ?? 0} color="var(--high)" />
-        <StatCard label="Medium" value={counts.medium ?? 0} color="var(--medium)" />
-        <StatCard label="Low" value={counts.low ?? 0} color="var(--low)" />
+        <StatCard label="In transit" value={summary?.total ?? '—'} />
+        <StatCard label="Critical" value={counts.critical ?? '—'} color="var(--danger)" />
+        <StatCard label="High" value={counts.high ?? '—'} color="var(--high)" />
+        <StatCard label="Medium" value={counts.medium ?? '—'} color="var(--medium)" />
+        <StatCard label="Low" value={counts.low ?? '—'} color="var(--low)" />
       </div>
 
       {/* Filters */}
@@ -96,9 +99,11 @@ export default function DashboardPage() {
       <div className="card" style={{ padding: 0, overflow: 'hidden' }}>
         {loading ? (
           <div className="spinner" />
+        ) : error ? (
+          <ErrorState message="Could not load shipments. Check that the backend is running." onRetry={fetchData} />
         ) : (
           <>
-            <table>
+            <div className="table-scroll"><table>
               <thead>
                 <tr>
                   <th>Shipment ID</th>
@@ -133,7 +138,7 @@ export default function DashboardPage() {
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </table></div>
 
             {/* Pagination */}
             {data && data.pages > 1 && (

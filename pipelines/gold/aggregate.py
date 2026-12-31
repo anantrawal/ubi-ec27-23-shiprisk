@@ -4,14 +4,15 @@ Reads Silver Parquet → computes lane_performance and shipment_risk scores.
 Loads both into PostgreSQL.
 """
 
-from datetime import datetime, date, timezone
+import json
+import os
+from datetime import date, datetime, timezone
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
 import psycopg2
 import psycopg2.extras
-import os
 
 SILVER_DIR = Path(__file__).parent.parent.parent / "data" / "silver"
 GOLD_DIR   = Path(__file__).parent.parent.parent / "data" / "gold"
@@ -26,18 +27,6 @@ def _db_conn():
         user=os.getenv("POSTGRES_USER", "shiprisk_user"),
         password=os.getenv("POSTGRES_PASSWORD", ""),
     )
-
-
-def _val(row, col, default=None):
-    """Safe column getter for pandas Series that never returns a method."""
-    try:
-        v = row[col]
-        import pandas as pd
-        if pd.isna(v):
-            return default
-        return v
-    except (KeyError, TypeError):
-        return default
 
 
 def compute_lane_performance(shipments: pd.DataFrame, lanes: pd.DataFrame) -> pd.DataFrame:
@@ -64,58 +53,68 @@ def compute_lane_performance(shipments: pd.DataFrame, lanes: pd.DataFrame) -> pd
     return agg
 
 
+LANE_CITY = {
+    "MUM": "Mumbai", "SHG": "Shanghai", "LAX": "Los Angeles", "FRA": "Frankfurt",
+    "JFK": "New York", "DXB": "Dubai", "SIN": "Singapore", "DEL": "Delhi",
+    "ROT": "Rotterdam", "HKG": "Hong Kong", "SYD": "Sydney", "ORD": "Chicago", "LHR": "London",
+}
+
+
+def observed_delay_hours(milestones: pd.DataFrame) -> pd.Series:
+    """Hours late at the latest COMPLETED milestone, per shipment.
+
+    Uses only what a control tower can see today. The generator's final delay is never
+    read here, because it is unknown while a shipment is still in transit.
+    """
+    done = milestones[milestones["actual_time"].notna()].sort_values("planned_time")
+    last = done.groupby("shipment_id").tail(1).set_index("shipment_id")
+    late = pd.to_datetime(last["actual_time"], utc=True) - pd.to_datetime(last["planned_time"], utc=True)
+    return (late.dt.total_seconds() / 3600).clip(lower=0)
+
+
+def risk_level(score: float) -> str:
+    if score >= 75:
+        return "critical"
+    if score >= 50:
+        return "high"
+    if score >= 25:
+        return "medium"
+    return "low"
+
+
 def compute_risk_scores(shipments: pd.DataFrame, disruptions: pd.DataFrame,
-                        lane_perf: pd.DataFrame) -> pd.DataFrame:
+                        lane_perf: pd.DataFrame, milestones: pd.DataFrame) -> pd.DataFrame:
+    """Risk score 0-100 = lane history (max 40) + active disruption on route (30)
+    + delay observed so far (max 20) + disruption severity (max 10)."""
     print("[gold] computing shipment risk scores...")
     in_transit = shipments[shipments["is_in_transit"]].copy()
     today = date.today()
 
-    active_dis = disruptions[
+    active = disruptions[
         (pd.to_datetime(disruptions["start_date"]).dt.date <= today) &
         (disruptions["end_date"].isna() |
          (pd.to_datetime(disruptions["end_date"]).dt.date >= today))
     ]
-    disrupted_locations = set(active_dis["location"].unique())
+    worst_severity = active.groupby("location")["severity"].max().to_dict()
+    on_time = lane_perf.set_index("lane_code")["on_time_rate"].to_dict()
+    delay = observed_delay_hours(milestones).to_dict()
 
-    in_transit = in_transit.merge(
-        lane_perf[["lane_code", "on_time_rate", "avg_delay_days"]],
-        on="lane_code", how="left"
-    )
-    in_transit["on_time_rate"]  = in_transit["on_time_rate"].fillna(80.0)
-    in_transit["avg_delay_days"] = in_transit["avg_delay_days"].fillna(0.0)
+    def factors(row) -> dict:
+        origin, destination = (LANE_CITY.get(c, "") for c in row["lane_code"].split("-")[:2])
+        severity = max(worst_severity.get(origin, 0), worst_severity.get(destination, 0))
+        hours_late = float(delay.get(row["shipment_id"], 0.0))
+        return {
+            "lane_history": round((100 - float(on_time.get(row["lane_code"], 80.0))) * 0.4, 2),
+            "active_disruption": 30.0 if severity else 0.0,
+            "observed_delay": round(min(hours_late / 24.0 * 10, 20.0), 2),
+            "disruption_severity": round(severity / 5.0 * 10.0, 2),
+        }
 
-    lane_map = {
-        "MUM": "Mumbai",  "SHG": "Shanghai", "LAX": "Los Angeles",
-        "FRA": "Frankfurt","JFK": "New York", "DXB": "Dubai",
-        "SIN": "Singapore","DEL": "Delhi",    "ROT": "Rotterdam",
-        "HKG": "Hong Kong","SYD": "Sydney",   "ORD": "Chicago", "LHR": "London",
-    }
-
-    def score_row(row):
-        lane_risk = (100 - float(row["on_time_rate"])) * 0.4
-        parts = row["lane_code"].split("-") if "-" in str(row["lane_code"]) else []
-        origin_city = lane_map.get(parts[0], "") if len(parts) > 0 else ""
-        dest_city   = lane_map.get(parts[1], "") if len(parts) > 1 else ""
-        disruption_risk = 30.0 if (origin_city in disrupted_locations or dest_city in disrupted_locations) else 0.0
-        dep_delay_h = max(0, float(row["delay_hours"])) if not pd.isna(row["delay_hours"]) else 0.0
-        departure_risk = min(dep_delay_h / 24.0 * 10, 20.0)
-        sev = active_dis[active_dis["location"].isin([origin_city, dest_city])]["severity"]
-        severity_risk = (float(sev.max()) / 5.0 * 10.0) if len(sev) else 0.0
-        return min(round(lane_risk + disruption_risk + departure_risk + severity_risk, 2), 100.0)
-
-    in_transit["score"] = in_transit.apply(score_row, axis=1)
-
-    def risk_level(s):
-        if s >= 75:
-            return "critical"
-        if s >= 50:
-            return "high"
-        if s >= 25:
-            return "medium"
-        return "low"
-
-    in_transit["risk_level"] = in_transit["score"].apply(risk_level)
-    result = in_transit[["shipment_id", "score", "risk_level", "lane_code"]].copy()
+    parts = [factors(row) for _, row in in_transit.iterrows()]
+    result = in_transit[["shipment_id", "lane_code"]].copy()
+    result["score"] = [round(min(sum(f.values()), 100.0), 2) for f in parts]
+    result["risk_level"] = result["score"].apply(risk_level)
+    result["contributing_factors"] = [json.dumps(f) for f in parts]
     result["computed_at"] = datetime.now(timezone.utc)
 
     out = GOLD_DIR / "shipment_risk.parquet"
@@ -248,8 +247,11 @@ def load_to_postgres(lane_perf, risk_scores, shipments, milestones,
                 VALUES (%s,%s,%s,%s,%s,%s,%s,%s)
                 ON CONFLICT (lane_id,computed_date) DO UPDATE SET
                     total_shipments=EXCLUDED.total_shipments,
+                    on_time_count=EXCLUDED.on_time_count,
+                    delayed_count=EXCLUDED.delayed_count,
                     on_time_rate=EXCLUDED.on_time_rate,
-                    avg_delay_days=EXCLUDED.avg_delay_days
+                    avg_delay_days=EXCLUDED.avg_delay_days,
+                    p95_delay_days=EXCLUDED.p95_delay_days
             """, (lane_id, today,
                   int(row["total_shipments"]), int(row["on_time_count"]),
                   int(row["delayed_count"]),   float(row["on_time_rate"]),
@@ -263,13 +265,15 @@ def load_to_postgres(lane_perf, risk_scores, shipments, milestones,
             if not shp_db_id:
                 continue
             cur.execute("""
-                INSERT INTO risk_scores (shipment_id,score,risk_level,computed_at)
-                VALUES (%s,%s,%s,%s)
+                INSERT INTO risk_scores (shipment_id,score,risk_level,contributing_factors,computed_at)
+                VALUES (%s,%s,%s,%s,%s)
                 ON CONFLICT (shipment_id) DO UPDATE SET
                     score=EXCLUDED.score,
                     risk_level=EXCLUDED.risk_level,
+                    contributing_factors=EXCLUDED.contributing_factors,
                     computed_at=EXCLUDED.computed_at
-            """, (shp_db_id, float(row["score"]), str(row["risk_level"]), now_ts))
+            """, (shp_db_id, float(row["score"]), str(row["risk_level"]),
+                  row["contributing_factors"], now_ts))
 
         # QC results
         for qc in qc_results:
@@ -300,5 +304,5 @@ if __name__ == "__main__":
     disrs = pd.read_parquet(SILVER_DIR / "disruptions.parquet")
     lns   = pd.read_parquet(SILVER_DIR / "lanes.parquet")
     lp    = compute_lane_performance(ships, lns)
-    rs    = compute_risk_scores(ships, disrs, lp)
+    rs    = compute_risk_scores(ships, disrs, lp, miles)
     load_to_postgres(lp, rs, ships, miles, disrs, lns, [])

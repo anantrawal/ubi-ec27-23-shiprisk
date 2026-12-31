@@ -1,9 +1,11 @@
 import { useState, useEffect } from 'react'
 import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip,
-  ResponsiveContainer, Cell, LineChart, Line, Legend
+  ResponsiveContainer, Cell
 } from 'recharts'
 import { api } from '../api/client'
+import ErrorState from '../components/ErrorState'
+import DataQualityPanel from '../components/DataQualityPanel'
 
 export default function LaneAnalyticsPage() {
   const [lanes, setLanes] = useState([])
@@ -11,12 +13,13 @@ export default function LaneAnalyticsPage() {
   const [perf, setPerf] = useState(null)
   const [loading, setLoading] = useState(true)
   const [perfLoading, setPerfLoading] = useState(false)
+  const [error, setError] = useState(false)
 
   useEffect(() => {
     api.getLanes().then(({ data }) => {
       setLanes(data)
       if (data.length) selectLane(data[0].lane_code)
-    }).finally(() => setLoading(false))
+    }).catch(() => setError(true)).finally(() => setLoading(false))
   }, [])
 
   const selectLane = async (code) => {
@@ -33,12 +36,7 @@ export default function LaneAnalyticsPage() {
   }
 
   if (loading) return <div className="spinner" />
-
-  const chartData = lanes.map(l => ({
-    name: l.lane_code,
-    origin: l.origin_port,
-    dest: l.destination_port,
-  }))
+  if (error) return <ErrorState message="Could not load lanes. Check that the backend is running." />
 
   const perfChartData = perf ? [
     { name: 'On Time', value: perf.on_time_count, fill: 'var(--success)' },
@@ -52,7 +50,7 @@ export default function LaneAnalyticsPage() {
         <p style={{ color: 'var(--text-secondary)', marginTop: 4 }}>Historical performance by trade lane</p>
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: '280px 1fr', gap: '1rem' }}>
+      <div className="grid-lanes">
         {/* Lane selector */}
         <div className="card" style={{ padding: 0, overflow: 'hidden' }}>
           <div style={{ padding: '0.75rem 1rem', borderBottom: '1px solid var(--border)', fontSize: '0.75rem', color: 'var(--text-secondary)', textTransform: 'uppercase' }}>
@@ -82,7 +80,7 @@ export default function LaneAnalyticsPage() {
           ) : perf ? (
             <>
               {/* Metric cards */}
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '0.75rem' }}>
+              <div className="grid-metrics">
                 {[
                   { label: 'Total Shipments', value: perf.total_shipments.toLocaleString() },
                   { label: 'On-Time Rate', value: `${perf.on_time_rate.toFixed(1)}%`, color: perf.on_time_rate >= 80 ? 'var(--success)' : 'var(--warning)' },
@@ -140,11 +138,13 @@ export default function LaneAnalyticsPage() {
             </>
           ) : (
             <div className="card" style={{ color: 'var(--text-secondary)' }}>
-              Select a lane to view performance data
+              No performance data for this lane yet
             </div>
           )}
         </div>
       </div>
+
+      <DataQualityPanel />
     </div>
   )
 }

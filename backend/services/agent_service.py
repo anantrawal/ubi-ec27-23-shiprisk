@@ -17,6 +17,7 @@ saved when it fails, and a Lead must approve the result (AC-05).
 """
 
 import json
+import re
 from datetime import date, datetime, timezone
 from typing import Callable, Dict, List, TypedDict
 
@@ -190,6 +191,12 @@ def _call_llm(llm: Callable[[str], str], purpose: str, prompt: str, trace: List[
     return _parse_llm_json(raw), steps
 
 
+def _citations(playbook: str) -> List[str]:
+    """Sources of the retrieved excerpts, e.g. 'mitigation_playbook > 1. Port Congestion'."""
+    found = re.findall(r"^\[([^\],]+)(?:, ([^\]]+))?\]$", playbook or "", flags=re.MULTILINE)
+    return list(dict.fromkeys(doc + (f" > {section}" if section else "") for doc, section in found))
+
+
 def _default_query(shipment: dict, disruptions: List[dict]) -> str:
     if disruptions:
         kinds = ", ".join(sorted({d["type"].replace("_", " ") for d in disruptions}))
@@ -319,6 +326,9 @@ def build_graph(tools, llm: Callable[[str], str]):
             result = {"action_type": action,
                       "recommendation": text + " (Rule-based fallback: the language model returned an invalid answer.)",
                       "expected_impact": impact}
+        sources = _citations(state.get("playbook", ""))
+        if sources:      # added by code, never by the model, so every citation is real (AC-04)
+            result["recommendation"] += "\n\nSources: " + "; ".join(sources)
         return {"result": result, "tool_trace": trace, "steps": steps}
 
     graph = StateGraph(AgentState)

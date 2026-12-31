@@ -1,7 +1,7 @@
 """Pydantic v2 schemas for all API request/response models."""
 
 from datetime import date, datetime
-from typing import Any, List, Optional
+from typing import Any, Dict, List, Optional
 
 from pydantic import BaseModel
 
@@ -70,6 +70,7 @@ class MilestoneOut(BaseModel):
 class RiskScoreOut(BaseModel):
     score: float
     risk_level: str
+    contributing_factors: Optional[Dict[str, float]] = None
     computed_at: datetime
     model_config = {"from_attributes": True}
 
@@ -94,6 +95,33 @@ class ShipmentDetail(ShipmentListItem):
     planned_departure: datetime
     actual_departure: Optional[datetime]
     milestones: List[MilestoneOut] = []
+
+
+class RiskSummary(BaseModel):
+    total: int
+    critical: int
+    high: int
+    medium: int
+    low: int
+
+
+# ── Data quality ─────────────────────────────────────────────────────
+
+class DataQualityCheck(BaseModel):
+    check_name: str
+    table_name: str
+    passed: bool
+    rows_checked: Optional[int]
+    rows_failed: Optional[int]
+    model_config = {"from_attributes": True}
+
+
+class DataQualityRun(BaseModel):
+    pipeline_run_id: Optional[str] = None
+    checked_at: Optional[datetime] = None
+    passed: int
+    failed: int
+    checks: List[DataQualityCheck]
 
 
 # ── Disruptions ──────────────────────────────────────────────────────

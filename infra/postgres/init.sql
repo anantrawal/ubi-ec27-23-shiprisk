@@ -5,7 +5,15 @@
 -- ═══════════════════════════════════════════════════════════════════
 
 -- Enable pgvector extension (needed for RAG embeddings)
-CREATE EXTENSION IF NOT EXISTS pgvector;
+-- The extension is named 'vector'. Embeddings are stored as JSON text today (ADR-004),
+-- so a plain PostgreSQL image also works.
+DO $$
+BEGIN
+  CREATE EXTENSION IF NOT EXISTS vector;
+EXCEPTION WHEN OTHERS THEN
+  RAISE NOTICE 'pgvector not available; continuing with JSON embeddings.';
+END;
+$$;
 
 -- ── ENUM TYPES ───────────────────────────────────────────────────────
 
@@ -204,14 +212,11 @@ CREATE TABLE document_chunks (
     section         VARCHAR(255),
     chunk_index     INTEGER      NOT NULL,
     content         TEXT         NOT NULL,
-    embedding       vector(768),            -- nomic-embed-text dimension
+    embedding       text,                   -- stored as JSON array; cast to vector when pgvector available
     metadata        JSONB,
     created_at      TIMESTAMPTZ  NOT NULL DEFAULT NOW()
 );
 
--- IVFFlat index for fast approximate nearest-neighbour search
-CREATE INDEX idx_chunks_embedding ON document_chunks
-    USING ivfflat (embedding vector_cosine_ops) WITH (lists = 100);
 CREATE INDEX idx_chunks_doc ON document_chunks(doc_name);
 
 -- ═══════════════════════════════════════════════════════════════════

@@ -25,7 +25,7 @@ export default function ChatPanel({ onClose }) {
         text: data.answer,
         citations: data.citations,
       }])
-    } catch (e) {
+    } catch {
       setMessages(m => [...m, { role: 'assistant', text: '⚠️ Error contacting the AI assistant. Please try again.' }])
     } finally {
       setLoading(false)
@@ -33,17 +33,14 @@ export default function ChatPanel({ onClose }) {
   }
 
   return (
-    <aside style={{
-      width: 380, background: 'var(--bg-secondary)', borderLeft: '1px solid var(--border)',
-      display: 'flex', flexDirection: 'column', height: '100vh', position: 'sticky', top: 0,
-    }}>
+    <aside className="chat-panel">
       {/* Header */}
       <div style={{
         padding: '1rem 1.25rem', borderBottom: '1px solid var(--border)',
         display: 'flex', justifyContent: 'space-between', alignItems: 'center',
       }}>
         <span style={{ fontWeight: 600 }}>💬 AI Assistant</span>
-        <button onClick={onClose} style={{ background: 'none', color: 'var(--text-secondary)', fontSize: '1.2rem' }}>✕</button>
+        <button onClick={onClose} aria-label="Close assistant" style={{ background: 'none', color: 'var(--text-secondary)', fontSize: '1.2rem' }}>✕</button>
       </div>
 
       {/* Messages */}

@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session, joinedload
 from core.dependencies import get_current_user
 from db.session import get_db
 from models.orm import Shipment, RiskScore, User
-from models.schemas import ShipmentListItem, ShipmentDetail, PaginatedResponse
+from models.schemas import PaginatedResponse, RiskSummary, ShipmentDetail, ShipmentListItem
 import math
 
 router = APIRouter(prefix="/shipments", tags=["shipments"])
@@ -54,7 +54,7 @@ def get_at_risk_shipments(
     )
 
 
-@router.get("/summary")
+@router.get("/summary", response_model=RiskSummary)
 def get_risk_summary(
     db: Session = Depends(get_db),
     _: User = Depends(get_current_user),

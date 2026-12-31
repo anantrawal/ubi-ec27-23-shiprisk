@@ -1,29 +1,27 @@
-# ADR-002: Agent Framework – LangGraph over Plain LangChain
+# ADR-002: LangGraph for the Mitigation Agent
 
-**Date:** 2026-12-06
+**Date:** 2026-12-06, revised 2026-12-29
 **Status:** Accepted
 
 ## Context
-The Mitigation Agent must: select tools based on the request, run multi-step reasoning,
-enforce a step limit, and pause for human approval before writing consequential actions.
-A single LLM call does not satisfy the assignment requirement.
+The agent must use several tools in more than one step, stop after a fixed number of steps,
+and leave the final decision to a Lead.
 
 ## Decision
-We use **LangGraph** for the Mitigation Agent.
+A LangGraph state graph: `gather_facts`, `plan_step`, optional `consult_playbook`, `recommend_step`.
 
-## Alternatives Considered
-| Option | Pros | Cons |
-|---|---|---|
-| LangGraph | Stateful graph, built-in human-in-the-loop, step limits | Slightly more setup |
-| LangChain AgentExecutor | Simpler API | No native human approval pause; loop control harder |
-| Custom loop | Full control | Re-implementing what LangGraph already solves |
+- Code fetches the shipment, lane and disruption facts, using IDs read from the database.
+- The model decides whether to search the playbook, writes the query, and writes the recommendation.
+- Approval is a separate API call that checks the Lead role. It is not a pause inside the graph.
 
-## Rationale
-- LangGraph's interrupt_before mechanism implements the human approval gate cleanly
-- Graph nodes map directly to the agent's workflow steps
-- Tool-call trace is captured per node, satisfying AC-13
-- Step limit is configurable at graph level, preventing runaway loops
+## Alternatives considered
+| Option | Why not |
+|---|---|
+| Model calls every tool freely (first version) | Tested with llama3.2:3b. It called all four tools at once with placeholder arguments such as "[Insert Lane Code]". |
+| LangGraph interrupt for approval | A draft may wait for hours. A database row survives a restart; a paused graph needs a checkpointer. |
+| Hand-written loop | Works, but the graph makes the branches explicit and testable. |
 
 ## Consequences
-- LangGraph is the dependency; pinned to a specific version in requirements.txt
-- Agent state is serialisable JSON stored in the mitigations.tool_trace column
+- The facts are always real, even with a small model.
+- The model has less freedom: it chooses only whether and how to search the playbook.
+- Each step is added to a trace stored with the mitigation.

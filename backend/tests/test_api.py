@@ -250,3 +250,37 @@ def test_double_approve_rejected():
     r = client.post(f"/mitigations/{mitigation_id}/approve",
                     json={"approved": True}, headers=_auth(lead_token))
     assert r.status_code == 400  # already approved
+
+
+# ── Data quality, summary, lanes, error schema ───────────────────────
+
+def test_quality_latest_returns_only_newest_run():
+    from models.orm import DataQualityResult
+    db = TestingSessionLocal()
+    db.add_all([
+        DataQualityResult(pipeline_run_id="old", check_name="a", table_name="t", passed=False, rows_checked=1, rows_failed=1),
+        DataQualityResult(pipeline_run_id="new", check_name="a", table_name="t", passed=True, rows_checked=1, rows_failed=0),
+    ])
+    db.commit()
+    db.close()
+    r = client.get("/quality/latest", headers=_auth(_login("analyst")))
+    assert r.status_code == 200
+    assert r.json()["pipeline_run_id"] == "new"
+    assert (r.json()["passed"], r.json()["failed"]) == (1, 0)
+
+
+def test_quality_requires_auth():
+    assert client.get("/quality/latest").status_code == 401
+
+
+def test_summary_counts_in_transit_by_level():
+    r = client.get("/shipments/summary", headers=_auth(_login("analyst")))
+    assert r.json() == {"total": 1, "critical": 1, "high": 0, "medium": 0, "low": 0}
+
+
+def test_unknown_lane_uses_common_error_schema():
+    r = client.get("/lanes/NOPE/performance", headers=_auth(_login("analyst")))
+    assert r.status_code == 404
+    assert r.json()["detail"] == "Lane not found"
+    assert set(r.json()) == {"error", "detail", "request_id"}
+    assert r.json()["request_id"] == r.headers["X-Request-ID"]

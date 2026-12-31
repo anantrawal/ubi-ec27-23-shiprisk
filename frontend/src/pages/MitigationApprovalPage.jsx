@@ -1,6 +1,8 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import { api } from '../api/client'
 import { useAuth } from '../context/AuthContext'
+import ErrorState from '../components/ErrorState'
+import ToolTrace from '../components/ToolTrace'
 
 const STATUS_COLORS = {
   pending: 'var(--warning)',
@@ -16,18 +18,22 @@ export default function MitigationApprovalPage() {
   const [filter, setFilter] = useState('pending')
   const [acting, setActing] = useState(null)
   const [expanded, setExpanded] = useState(null)
+  const [error, setError] = useState('')
 
-  const fetchMitigations = async () => {
+  const fetchMitigations = useCallback(async () => {
     setLoading(true)
+    setError('')
     try {
       const { data } = await api.listMitigations(filter || null)
       setMitigations(data)
+    } catch {
+      setError('Could not load mitigations.')
     } finally {
       setLoading(false)
     }
-  }
+  }, [filter])
 
-  useEffect(() => { fetchMitigations() }, [filter])
+  useEffect(() => { fetchMitigations() }, [fetchMitigations])
 
   const handleDecision = async (id, approved) => {
     setActing(id)
@@ -35,7 +41,7 @@ export default function MitigationApprovalPage() {
       await api.approve(id, approved)
       await fetchMitigations()
     } catch (e) {
-      alert('Error: ' + (e.response?.data?.detail || e.message))
+      setError(e.response?.data?.detail || e.message)
     } finally {
       setActing(null)
     }
@@ -60,7 +66,7 @@ export default function MitigationApprovalPage() {
       </div>
 
       {/* Filter tabs */}
-      <div style={{ display: 'flex', gap: 8, marginBottom: '1rem' }}>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: '1rem' }}>
         {['pending', 'approved', 'rejected', ''].map(s => (
           <button key={s} onClick={() => setFilter(s)}
             className={filter === s ? 'btn-primary' : 'btn-secondary'}
@@ -72,6 +78,8 @@ export default function MitigationApprovalPage() {
 
       {loading ? (
         <div className="spinner" />
+      ) : error ? (
+        <ErrorState message={error} onRetry={fetchMitigations} />
       ) : mitigations.length === 0 ? (
         <div className="card" style={{ textAlign: 'center', color: 'var(--text-secondary)', padding: '3rem' }}>
           No {filter} mitigations found
@@ -125,24 +133,7 @@ export default function MitigationApprovalPage() {
                       <div style={{ color: 'var(--text-secondary)', marginTop: 4 }}>{m.expected_impact}</div>
                     </div>
                   )}
-                  {m.tool_trace && (
-                    <div>
-                      <strong>Agent Tool Trace ({m.tool_trace.length} steps):</strong>
-                      <div style={{ marginTop: 4, maxHeight: 200, overflowY: 'auto' }}>
-                        {m.tool_trace.map((step, i) => (
-                          <div key={i} style={{ padding: '4px 8px', background: 'rgba(0,0,0,0.3)', borderRadius: 4, marginBottom: 4, fontSize: '0.75rem' }}>
-                            Step {step.step} · {step.type}
-                            {step.tool_calls?.length > 0 && <span style={{ color: 'var(--accent)' }}> → {step.tool_calls.join(', ')}</span>}
-                            {step.results?.map((r, ri) => (
-                              <div key={ri} style={{ marginTop: 2, color: 'var(--text-secondary)' }}>
-                                {r.tool}: {r.content?.slice(0, 100)}
-                              </div>
-                            ))}
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  )}
+                  <ToolTrace trace={m.tool_trace} />
                 </div>
               )}
 

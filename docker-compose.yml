@@ -1,13 +1,8 @@
-version: "3.9"
-
 # ═══════════════════════════════════════════════════════════════════
 #  ShipRisk – Docker Compose
 #  Starts: postgres, backend, frontend, pipeline-runner, ollama
 #
-#  Usage:
-#    cp .env.example .env        # fill in your values
-#    docker compose up --build   # first run (builds images)
-#    docker compose up           # subsequent runs
+#  Usage: see README.md (Quick start)
 # ═══════════════════════════════════════════════════════════════════
 
 services:
@@ -27,7 +22,7 @@ services:
       - postgres_data:/var/lib/postgresql/data
       - ./infra/postgres/init.sql:/docker-entrypoint-initdb.d/01_init.sql
     healthcheck:
-      test: [ "CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}" ]
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -54,7 +49,7 @@ services:
       - ./data:/app/data
       - ./ai:/app/ai
     healthcheck:
-      test: [ "CMD", "curl", "-f", "http://localhost:8000/health" ]
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
       interval: 15s
       timeout: 5s
       retries: 5
@@ -80,7 +75,7 @@ services:
       dockerfile: Dockerfile
     container_name: shiprisk_pipeline
     profiles: ["tools"]   # run on demand: docker compose run --rm pipeline
-    restart: "no" # runs once; re-run manually with docker compose run pipeline
+    restart: "no"           # runs once; re-run manually with docker compose run pipeline
     env_file: .env
     environment:
       POSTGRES_HOST: postgres
@@ -88,7 +83,7 @@ services:
       postgres:
         condition: service_healthy
     volumes:
-      - ./data:/app/data
+      - ./data:/data
 
   # ── Ollama (local LLM + embeddings) ─────────────────────────────
   ollama:

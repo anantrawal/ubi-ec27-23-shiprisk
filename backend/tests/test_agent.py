@@ -146,3 +146,10 @@ def test_step_limit_stops_the_agent(monkeypatch):
     tools, _ = make_tools()
     with pytest.raises(ag.AgentError):
         run(tools, scripted_llm(GOOD_PLAN, GOOD_REC))
+
+
+def test_recommendation_cites_the_retrieved_playbook_section():
+    """AC-04: the citation comes from the retrieved excerpt, not from the model."""
+    tools, _ = make_tools(disruptions_by_place={"Los Angeles": [DISRUPTION]})
+    final = run(tools, scripted_llm(GOOD_PLAN, GOOD_REC))
+    assert "Sources: mitigation_playbook > 1. Port Congestion" in final["result"]["recommendation"]

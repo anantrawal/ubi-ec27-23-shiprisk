@@ -65,7 +65,7 @@ def main():
     lns = pd.read_parquet(SILVER_DIR / "lanes.parquet")
 
     lane_perf = compute_lane_performance(ships, lns)
-    risk_scores = compute_risk_scores(ships, disrs, lane_perf)
+    risk_scores = compute_risk_scores(ships, disrs, lane_perf, miles)
 
     if not args.skip_db:
         load_to_postgres(lane_perf, risk_scores, ships, miles, disrs, lns, qc_results)

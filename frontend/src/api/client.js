@@ -15,7 +15,7 @@ client.interceptors.request.use((config) => {
 client.interceptors.response.use(
   (res) => res,
   (err) => {
-    if (err.response?.status === 401) {
+    if (err.response?.status === 401 && !err.config?.url?.includes('/auth/login')) {
       localStorage.removeItem('token')
       window.location.href = '/login'
     }
@@ -39,6 +39,9 @@ export const api = {
   // Lanes
   getLanes: () => client.get('/lanes/'),
   getLanePerformance: (code) => client.get(`/lanes/${code}/performance`),
+
+  // Data quality
+  getQuality: () => client.get('/quality/latest'),
 
   // Mitigations
   recommend: (shipmentId) => client.post(`/mitigations/${shipmentId}/recommend`),

@@ -2,6 +2,33 @@ import { useState, useEffect } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { api } from '../api/client'
 import { useAuth } from '../context/AuthContext'
+import ErrorState from '../components/ErrorState'
+import ToolTrace from '../components/ToolTrace'
+
+const FACTORS = [
+  ['lane_history', 'Lane history', 40],
+  ['active_disruption', 'Active disruption on route', 30],
+  ['observed_delay', 'Delay observed so far', 20],
+  ['disruption_severity', 'Disruption severity', 10],
+]
+
+function ScoreFactors({ factors }) {
+  if (!factors) return null
+  return (
+    <div style={{ marginTop: '1rem' }}>
+      {FACTORS.map(([key, label, max]) => (
+        <div key={key} style={{ marginBottom: 8, fontSize: '0.75rem' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+            <span>{label}</span><span>{(factors[key] ?? 0).toFixed(1)} / {max}</span>
+          </div>
+          <div style={{ height: 6, background: 'var(--bg-primary)', borderRadius: 3, marginTop: 3 }}>
+            <div style={{ width: `${((factors[key] ?? 0) / max) * 100}%`, height: '100%', background: 'var(--accent)', borderRadius: 3 }} />
+          </div>
+        </div>
+      ))}
+    </div>
+  )
+}
 
 function MilestoneTimeline({ milestones }) {
   const sorted = [...milestones].sort((a, b) => new Date(a.planned_time) - new Date(b.planned_time))
@@ -54,29 +81,31 @@ export default function ShipmentDetailPage() {
   const [recommending, setRecommending] = useState(false)
   const [mitResult, setMitResult] = useState(null)
   const [error, setError] = useState('')
+  const [agentError, setAgentError] = useState('')
 
   useEffect(() => {
     api.getShipment(id)
       .then(({ data }) => setShipment(data))
-      .catch(() => setError('Shipment not found'))
+      .catch((e) => setError(e.response?.status === 404 ? 'Shipment not found.' : 'Could not load this shipment.'))
       .finally(() => setLoading(false))
   }, [id])
 
   const handleRecommend = async () => {
     setRecommending(true)
     setMitResult(null)
+    setAgentError('')
     try {
       const { data } = await api.recommend(id)
       setMitResult(data)
     } catch (e) {
-      setError('Agent error: ' + (e.response?.data?.detail || e.message))
+      setAgentError(e.response?.data?.detail || e.message)
     } finally {
       setRecommending(false)
     }
   }
 
   if (loading) return <div className="spinner" />
-  if (error) return <div style={{ color: 'var(--danger)', padding: '2rem' }}>{error}</div>
+  if (error) return <ErrorState message={error} />
   if (!shipment) return null
 
   const rs = shipment.risk_score
@@ -90,7 +119,7 @@ export default function ShipmentDetailPage() {
         {rs && <span className={`badge badge-${rs.risk_level}`}>{rs.risk_level}</span>}
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem', marginBottom: '1rem' }}>
+      <div className="grid-2">
         {/* Overview card */}
         <div className="card">
           <h3 style={{ marginBottom: '1rem', fontSize: '0.875rem', color: 'var(--text-secondary)', textTransform: 'uppercase' }}>Overview</h3>
@@ -124,6 +153,7 @@ export default function ShipmentDetailPage() {
               <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', textAlign: 'center' }}>
                 Computed {new Date(rs.computed_at).toLocaleDateString()}
               </div>
+              <ScoreFactors factors={rs.contributing_factors} />
             </>
           ) : (
             <div style={{ color: 'var(--text-secondary)' }}>No risk score available</div>
@@ -140,13 +170,18 @@ export default function ShipmentDetailPage() {
             </button>
           </div>
 
+          {agentError && (
+            <div role="alert" style={{ marginTop: 12, color: 'var(--danger)', fontSize: '0.8rem' }}>{agentError}</div>
+          )}
+
           {mitResult && (
             <div style={{ marginTop: '1rem', padding: '0.75rem', background: 'rgba(59,130,246,0.1)', borderRadius: 'var(--radius)', fontSize: '0.8rem' }}>
               <div style={{ fontWeight: 600, marginBottom: 6 }}>Agent Recommendation (Pending Lead Approval)</div>
               <div style={{ color: 'var(--text-secondary)', marginBottom: 4 }}>
                 Action: <strong style={{ color: 'var(--text-primary)', textTransform: 'capitalize' }}>{mitResult.action_type}</strong>
               </div>
-              <div style={{ lineHeight: 1.5 }}>{mitResult.recommendation?.slice(0, 300)}…</div>
+              <div style={{ lineHeight: 1.5, whiteSpace: 'pre-wrap', marginBottom: 10 }}>{mitResult.recommendation}</div>
+              <ToolTrace trace={mitResult.tool_trace} />
               {user?.role === 'lead' && (
                 <div style={{ marginTop: 8 }}>
                   <a href="/approvals" style={{ color: 'var(--accent)', fontSize: '0.8rem' }}>→ Go to Approvals to review</a>
