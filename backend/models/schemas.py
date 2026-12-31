@@ -1,9 +1,9 @@
 """Pydantic v2 schemas for all API request/response models."""
 
 from datetime import date, datetime
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Literal, Optional
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 
 # ── Auth ─────────────────────────────────────────────────────────────
@@ -169,7 +169,8 @@ class ApprovalRequest(BaseModel):
 # ── Chat / RAG ───────────────────────────────────────────────────────
 
 class ChatMessage(BaseModel):
-    question: str
+    question: str = Field(min_length=1, max_length=1000)
+    document: Optional[Literal["mitigation_playbook", "carrier_contracts", "notification_templates"]] = None
 
 
 class CitationOut(BaseModel):
@@ -182,6 +183,7 @@ class CitationOut(BaseModel):
 class ChatResponse(BaseModel):
     answer: str
     citations: List[CitationOut]
+    trace: List[Any] = []
 
 
 # ── Agent ────────────────────────────────────────────────────────────

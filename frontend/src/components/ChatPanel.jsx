@@ -1,11 +1,20 @@
 import { useState, useRef, useEffect } from 'react'
 import { api } from '../api/client'
+import ToolTrace from './ToolTrace'
+
+const DOCUMENTS = [
+  ['', 'All documents'],
+  ['mitigation_playbook', 'Mitigation playbook'],
+  ['carrier_contracts', 'Carrier contracts'],
+  ['notification_templates', 'Notification templates'],
+]
 
 export default function ChatPanel({ onClose }) {
   const [messages, setMessages] = useState([
     { role: 'assistant', text: 'Hello! Ask me anything about shipment mitigations, carrier contracts, or notification procedures.' }
   ])
   const [input, setInput] = useState('')
+  const [document, setDocument] = useState('')
   const [loading, setLoading] = useState(false)
   const bottomRef = useRef(null)
 
@@ -19,11 +28,12 @@ export default function ChatPanel({ onClose }) {
     setLoading(true)
 
     try {
-      const { data } = await api.chat(question)
+      const { data } = await api.chat(question, document)
       setMessages(m => [...m, {
         role: 'assistant',
         text: data.answer,
         citations: data.citations,
+        trace: data.trace,
       }])
     } catch {
       setMessages(m => [...m, { role: 'assistant', text: '⚠️ Error contacting the AI assistant. Please try again.' }])
@@ -74,6 +84,12 @@ export default function ChatPanel({ onClose }) {
                 ))}
               </div>
             )}
+            {msg.trace?.length > 0 && (
+              <details style={{ marginTop: 6, fontSize: '0.75rem' }}>
+                <summary style={{ cursor: 'pointer', color: 'var(--text-secondary)' }}>Show steps</summary>
+                <ToolTrace trace={msg.trace} title="Assistant steps" />
+              </details>
+            )}
           </div>
         ))}
         {loading && (
@@ -85,13 +101,16 @@ export default function ChatPanel({ onClose }) {
       </div>
 
       {/* Input */}
-      <div style={{ padding: '1rem', borderTop: '1px solid var(--border)', display: 'flex', gap: 8 }}>
+      <div style={{ padding: '1rem', borderTop: '1px solid var(--border)', display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+        <select aria-label="Search in" value={document} onChange={e => setDocument(e.target.value)} style={{ flex: '1 0 100%' }}>
+          {DOCUMENTS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+        </select>
         <input
           value={input}
           onChange={e => setInput(e.target.value)}
           onKeyDown={e => e.key === 'Enter' && !e.shiftKey && send()}
           placeholder="Ask about mitigations, carriers…"
-          style={{ flex: 1 }}
+          style={{ flex: 1, minWidth: 0 }}
         />
         <button onClick={send} className="btn-primary" disabled={loading}>Send</button>
       </div>

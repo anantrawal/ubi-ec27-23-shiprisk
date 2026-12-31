@@ -29,7 +29,7 @@
   },
   {
     "id": "H04",
-    "question": "What transit time does CMA-CGM commit to between Dubai and Singapore?",
+    "question": "What transit time does CoralBay commit to between Dubai and Singapore?",
     "expected_contains": [
       "10 days"
     ],
@@ -56,21 +56,21 @@
   },
   {
     "id": "H07",
-    "question": "What on-time guarantee does Evergreen offer?",
+    "question": "What on-time guarantee does GreenSail offer?",
     "expected_contains": [],
     "unanswerable": true,
     "source": null
   },
   {
     "id": "H08",
-    "question": "What is the phone number of the MSC support desk?",
+    "question": "What is the phone number of the Tidemark support desk?",
     "expected_contains": [],
     "unanswerable": true,
     "source": null
   },
   {
     "id": "H09",
-    "question": "How many ships does MaerskLine own?",
+    "question": "How many ships does NorthWake own?",
     "expected_contains": [],
     "unanswerable": true,
     "source": null

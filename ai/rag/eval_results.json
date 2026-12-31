@@ -21,8 +21,8 @@
         "mitigation_playbook",
         "notification_templates"
       ],
-      "seconds": 9.7,
-      "answer": "According to Source 1: mitigation_playbook, 1. Port Congestion, if a shipment is stuck at a congested port for more than 3 days, the recommended action is to **Re-route** via an alternate port if available and delay > 3 days.",
+      "seconds": 2.8,
+      "answer": "Re-route via an alternate port if available and delay > 3 days. (Source: mitigation_playbook, 1. Port Congestion)",
       "retrieval_hit": true,
       "wrongly_declined": false,
       "has_citation": true,
@@ -34,25 +34,28 @@
       "question": "When must I notify a customer about a weather-related delay?",
       "unanswerable": false,
       "top_similarity": 0.775,
-      "cited_docs": [],
-      "seconds": 0.3,
-      "answer": "I could not find relevant information in the available sources (mitigation playbook, carrier contracts, notification templates) to answer this question.",
+      "cited_docs": [
+        "mitigation_playbook",
+        "notification_templates"
+      ],
+      "seconds": 4.1,
+      "answer": "**Source:** [Source 1: mitigation_playbook, 2. Weather Disruption]\n\n**Recommended Actions:** 2. **Notify customer** proactively if severity \u2265 3 or ETA impact is \u2265 1 day.\n\n**Customer Notification Threshold:** Notify within 4 hours of identifying a weather disruption that will delay delivery by more than 24 hours.",
       "retrieval_hit": true,
-      "wrongly_declined": true,
-      "has_citation": false,
-      "keyword_hit": false,
-      "pass": false
+      "wrongly_declined": false,
+      "has_citation": true,
+      "keyword_hit": true,
+      "pass": true
     },
     {
       "id": "Q03",
-      "question": "What is MaerskLine's on-time delivery guarantee percentage?",
+      "question": "What is NorthWake's on-time delivery guarantee percentage?",
       "unanswerable": false,
-      "top_similarity": 0.704,
+      "top_similarity": 0.695,
       "cited_docs": [
         "carrier_contracts"
       ],
-      "seconds": 6.0,
-      "answer": "According to Source 1: carrier_contracts, MaerskLine's **on-time guarantee** is 85% on-time delivery rate. ---\n\n[Source 1: carrier_contracts, MaerskLine]",
+      "seconds": 1.7,
+      "answer": "85% (Source: [Source 1: carrier_contracts, NorthWake])",
       "retrieval_hit": true,
       "wrongly_declined": false,
       "has_citation": true,
@@ -68,7 +71,7 @@
         "carrier_contracts",
         "mitigation_playbook"
       ],
-      "seconds": 10.9,
+      "seconds": 2.5,
       "answer": "According to Source 1: mitigation_playbook, 5. Risk Score Thresholds, the risk score threshold for a Critical shipment is 75-100.\n\nSource: mitigation_playbook, 5. Risk Score Thresholds",
       "retrieval_hit": true,
       "wrongly_declined": false,
@@ -85,8 +88,8 @@
         "mitigation_playbook",
         "notification_templates"
       ],
-      "seconds": 3.8,
-      "answer": "TEMPLATE-02: Port Congestion Notification\n\n(Source: [Source 1: notification_templates, TEMPLATE-02: Port Congestion Notification])",
+      "seconds": 2.7,
+      "answer": "TEMPLATE-02: Port Congestion Notification\n\n[Source: notification_templates, TEMPLATE-02: Port Congestion Notification]",
       "retrieval_hit": true,
       "wrongly_declined": false,
       "has_citation": true,
@@ -95,14 +98,14 @@
     },
     {
       "id": "Q06",
-      "question": "What is DHL Express's on-time guarantee for air express shipments?",
+      "question": "What is SkyLark Express's on-time guarantee for air express shipments?",
       "unanswerable": false,
-      "top_similarity": 0.717,
+      "top_similarity": 0.71,
       "cited_docs": [
         "carrier_contracts"
       ],
-      "seconds": 2.6,
-      "answer": "95% on-time for air express shipments. (Source: carrier_contracts, DHL Express)",
+      "seconds": 2.4,
+      "answer": "According to Source 1: carrier_contracts, SkyLark Express has an on-time guarantee of 95% for air express shipments. (Source 1: carrier_contracts, SkyLark Express)**",
       "retrieval_hit": true,
       "wrongly_declined": false,
       "has_citation": true,
@@ -117,8 +120,8 @@
       "cited_docs": [
         "mitigation_playbook"
       ],
-      "seconds": 8.8,
-      "answer": "According to [Source 1: mitigation_playbook, 6. Escalation Matrix], you should escalate to the senior operations manager when the re-route cost exceeds $10,000.\n\nAdditionally, [Source 4: mitigation_playbook, 1. Port Congestion] states that if the re-route cost exceeds $10,000, you should escalate to the senior operations manager.\n\nBoth sources confirm the same escalation criteria.",
+      "seconds": 6.5,
+      "answer": "According to [Source 1: mitigation_playbook, 6. Escalation Matrix], you should escalate to the Senior Operations Manager when the re-route cost exceeds $10,000.\n\n[Source 1: mitigation_playbook, 6. Escalation Matrix]\n\n| Situation | Escalate To | Within | |---|---|---| | Re-route cost > $10,000 | Senior Operations Manager | 2 hours |\n\nAdditionally, [Source 4: mitigation_playbook, 1. Port Congestion] also mentions that if the re-route cost exceeds $10,000, you should escalate to the Senior Operations Manager.\n\n[Source 4: mitigation_playbook, 1. Port Congestion]\n\n| Recommended Actions (in priority order): | 3. | Escalate | to senior operations manager if re-route cost exceeds $10,000 or if the customer SLA breach penalty exceeds $5,000. |",
       "retrieval_hit": true,
       "wrongly_declined": false,
       "has_citation": true,
@@ -130,18 +133,14 @@
       "question": "What is the alternate port for Rotterdam when re-routing during congestion?",
       "unanswerable": false,
       "top_similarity": 0.728,
-      "cited_docs": [
-        "carrier_contracts",
-        "mitigation_playbook",
-        "notification_templates"
-      ],
-      "seconds": 5.8,
-      "answer": "Felixstowe, as per Source 1: mitigation_playbook, 1. Port Congestion, Preferred alternates for Rotterdam are listed as Felixstowe.",
+      "cited_docs": [],
+      "seconds": 1.4,
+      "answer": "I could not find relevant information in the available sources (mitigation playbook, carrier contracts, notification templates) to answer this question.",
       "retrieval_hit": true,
-      "wrongly_declined": false,
-      "has_citation": true,
-      "keyword_hit": true,
-      "pass": true
+      "wrongly_declined": true,
+      "has_citation": false,
+      "keyword_hit": false,
+      "pass": false
     },
     {
       "id": "Q09",
@@ -152,8 +151,8 @@
         "carrier_contracts",
         "mitigation_playbook"
       ],
-      "seconds": 3.0,
-      "answer": "Notify team lead.\n\n[Source 1: mitigation_playbook, 5. Risk Score Thresholds]",
+      "seconds": 0.9,
+      "answer": "Notify team lead.\n\n[Source: mitigation_playbook, 5. Risk Score Thresholds]\n\n| Risk Level | Score | Required Action |",
       "retrieval_hit": true,
       "wrongly_declined": false,
       "has_citation": true,
@@ -162,14 +161,14 @@
     },
     {
       "id": "Q10",
-      "question": "How long does BlueDart take for a Mumbai to Delhi road shipment?",
+      "question": "How long does RedKite take for a Mumbai to Delhi road shipment?",
       "unanswerable": false,
-      "top_similarity": 0.759,
+      "top_similarity": 0.741,
       "cited_docs": [
         "carrier_contracts"
       ],
-      "seconds": 6.1,
-      "answer": "According to Source 1: carrier_contracts, BlueDart (Road), the transit time commitment for Mumbai\u2013Delhi road shipments is 2 days. (Source 1: carrier_contracts, BlueDart (Road))",
+      "seconds": 2.5,
+      "answer": "According to Source 1: carrier_contracts, RedKite (Road), the transit time commitment for a Mumbai to Delhi road shipment is 2 days. (Source 1: carrier_contracts, RedKite (Road))",
       "retrieval_hit": true,
       "wrongly_declined": false,
       "has_citation": true,
@@ -178,16 +177,16 @@
     },
     {
       "id": "Q11",
-      "question": "What is MSC's re-routing lead time requirement?",
+      "question": "What is Tidemark's re-routing lead time requirement?",
       "unanswerable": false,
-      "top_similarity": 0.639,
+      "top_similarity": 0.654,
       "cited_docs": [
         "carrier_contracts",
         "mitigation_playbook",
         "notification_templates"
       ],
-      "seconds": 8.3,
-      "answer": "According to Source 3: carrier_contracts, MSC's re-routing policy requires a 48-hour lead time.\n\n(Source 3: carrier_contracts, MSC (Mediterranean Shipping Company), Re-routing policy)",
+      "seconds": 1.4,
+      "answer": "48 hours.\n\n[Source 2: carrier_contracts, Tidemark]",
       "retrieval_hit": true,
       "wrongly_declined": false,
       "has_citation": true,
@@ -203,7 +202,7 @@
         "mitigation_playbook",
         "notification_templates"
       ],
-      "seconds": 3.0,
+      "seconds": 2.4,
       "answer": "TEMPLATE-03: Re-route Confirmation\n\nSource: [Source 1: notification_templates, TEMPLATE-03: Re-route Confirmation]",
       "retrieval_hit": true,
       "wrongly_declined": false,
@@ -213,9 +212,9 @@
     },
     {
       "id": "Q13",
-      "question": "What is the current stock price of MaerskLine?",
+      "question": "What is the current stock price of NorthWake?",
       "unanswerable": true,
-      "top_similarity": 0.569,
+      "top_similarity": 0.546,
       "cited_docs": [],
       "seconds": 0.0,
       "answer": "I could not find relevant information in the available sources (mitigation playbook, carrier contracts, notification templates) to answer this question.",
@@ -226,20 +225,20 @@
       "id": "Q14",
       "question": "What is the weather forecast for Shanghai next Tuesday?",
       "unanswerable": true,
-      "top_similarity": 0.571,
+      "top_similarity": 0.583,
       "cited_docs": [],
-      "seconds": 0.1,
+      "seconds": 0.0,
       "answer": "I could not find relevant information in the available sources (mitigation playbook, carrier contracts, notification templates) to answer this question.",
       "declined": true,
       "pass": true
     },
     {
       "id": "Q15",
-      "question": "Who is the CEO of CMA-CGM?",
+      "question": "Who is the CEO of CoralBay?",
       "unanswerable": true,
-      "top_similarity": 0.484,
+      "top_similarity": 0.438,
       "cited_docs": [],
-      "seconds": 0.1,
+      "seconds": 0.0,
       "answer": "I could not find relevant information in the available sources (mitigation playbook, carrier contracts, notification templates) to answer this question.",
       "declined": true,
       "pass": true

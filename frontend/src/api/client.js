@@ -51,7 +51,7 @@ export const api = {
     client.get('/mitigations/', { params: status ? { status_filter: status } : {} }),
 
   // Chat
-  chat: (question) => client.post('/chat/', { question }),
+  chat: (question, document) => client.post('/chat/', { question, document: document || null }),
 
   // Health
   health: () => client.get('/health'),

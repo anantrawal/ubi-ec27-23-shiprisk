@@ -39,26 +39,31 @@ echo -n "analyst on approve endpoint   -> "; curl -s -o /dev/null -w "%{http_cod
 echo "=== AC-10: OpenAPI paths served at /docs ==="
 curl -s http://localhost:8000/openapi.json | python3 -c 'import sys,json; d=json.load(sys.stdin); [print(f"  {m.upper():6} {p}") for p,v in sorted(d["paths"].items()) for m in v]'
 if [ "$1" = "--agent" ]; then
-  echo "=== AC-04: 10 agent runs, each recommendation must cite a source ==="
+  echo "=== AC-04: 10 agent runs, each recommendation must cite the playbook ==="
   TOKEN="$TOKEN" python3 - <<'PY'
 import json, os, time, urllib.request
 BASE, HEAD = "http://localhost:8000", {"Authorization": "Bearer " + os.environ["TOKEN"]}
 def call(path, method="GET"):
     req = urllib.request.Request(BASE + path, method=method, headers=HEAD)
     return json.load(urllib.request.urlopen(req, timeout=600))
-cited, times = 0, []
+cited, times, corrected, fallback = 0, [], 0, 0
 for s in call("/shipments/at-risk?page_size=10")["items"]:
     started = time.time()
     try:
         m = call(f"/mitigations/{s['shipment_id']}/recommend", "POST")
-        ok = "Sources: " in m["recommendation"]
+        ok = "mitigation_playbook" in m["recommendation"].split("Sources: ")[-1] and "Sources: " in m["recommendation"]
         note = m["action_type"]
+        retried = any(t.get("purpose") == "correct_draft" for t in m["tool_trace"])
+        ruled = "Rule-based fallback" in m["recommendation"]
+        corrected += retried and not ruled
+        fallback += ruled
+        note += "  (rule-based)" if ruled else "  (corrected)" if retried else ""
     except Exception as e:
         ok, note = False, f"ERROR {e}"
     cited += ok
     times.append(time.time() - started)
     print(f"  {s['shipment_id']}  {'cited' if ok else 'NOT CITED'}  {note}  {times[-1]:.1f}s")
-print(f"cited: {cited}/{len(times)}   average time: {sum(times) / len(times):.1f}s")
+print(f"cited: {cited}/{len(times)}   average time: {sum(times) / len(times):.1f}s   corrected: {corrected}   rule-based: {fallback}")
 PY
 fi
 echo "=== Containers ==="

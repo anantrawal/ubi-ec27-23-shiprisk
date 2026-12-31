@@ -3,6 +3,7 @@
 import hashlib
 import json
 import tempfile
+from datetime import date
 from pathlib import Path
 from unittest.mock import patch
 
@@ -155,3 +156,27 @@ def test_milestone_locations_match_the_event():
     assert _milestone_location("Arrived at Transhipment Port", lane) == "Transhipment port"
     assert _milestone_location("Customs Clearance at Destination", lane) == "Los Angeles"
     assert _milestone_location("Cargo Delivered", lane) == "Los Angeles"
+
+
+def _generate(tmp_path, **options):
+    with patch("bronze.generator.BRONZE_DIR", tmp_path):
+        from bronze.generator import generate
+        generate(n_historical=100, n_in_transit=20, n_disruptions=10, seed=42, **options)
+    return json.loads((tmp_path / "shipments.json").read_text())
+
+
+def test_as_of_fixes_the_dates(tmp_path):
+    """The same seed and run date give the same file on any day (AC-01)."""
+    first = _generate(tmp_path, as_of=date(2026, 1, 15))
+    assert _checksum(first) == _checksum(_generate(tmp_path, as_of=date(2026, 1, 15)))
+    assert max(s["planned_departure"] for s in first) < "2026-01-15T00:00:01"
+    assert _checksum(first) != _checksum(_generate(tmp_path, as_of=date(2026, 1, 16)))
+
+
+def test_lane_filter(tmp_path):
+    assert {s["lane_code"] for s in _generate(tmp_path, lane_codes=["SHG-LAX-SEA"])} == {"SHG-LAX-SEA"}
+
+
+def test_unknown_lane_is_rejected(tmp_path):
+    with pytest.raises(ValueError):
+        _generate(tmp_path, lane_codes=["NOPE"])

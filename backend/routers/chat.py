@@ -13,4 +13,4 @@ def chat(
     _: User = Depends(get_current_user),
 ):
     """POST /chat — RAG over mitigation playbook, carrier contracts, notification templates."""
-    return ask_rag(body.question)
+    return ask_rag(body.question, body.document)

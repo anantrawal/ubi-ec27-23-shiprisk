@@ -81,8 +81,10 @@ def main():
         "similarity_threshold": SIMILARITY_THRESHOLD,
         "mode": "retrieval-only" if retrieval_only else "full",
     }
-    print("\nSUMMARY"); print(json.dumps(summary, indent=2))
-    sims_a = sorted(r["top_similarity"] for r in ans); sims_u = sorted(r["top_similarity"] for r in una)
+    print("\nSUMMARY")
+    print(json.dumps(summary, indent=2))
+    sims_a = sorted(r["top_similarity"] for r in ans)
+    sims_u = sorted(r["top_similarity"] for r in una)
     print(f"\nanswerable   top similarity: min {sims_a[0]}  max {sims_a[-1]}")
     print(f"unanswerable top similarity: min {sims_u[0]}  max {sims_u[-1]}   (threshold must sit between these)")
     out = HERE / ("eval_results" + ("_holdout" if holdout else "") + ("_retrieval" if retrieval_only else "") + ".json")
