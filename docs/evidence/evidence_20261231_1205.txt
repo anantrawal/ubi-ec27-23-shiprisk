@@ -1,0 +1,97 @@
+ShipRisk evidence collected Thu Dec 31 12:05:45 IST 2026
+
+=== Data volumes ===
+              tbl               | count  
+--------------------------------+--------
+ shipments                      |  52000
+ in-transit shipments           |   2000
+ milestones                     | 370585
+ disruptions                    |    300
+ risk_scores                    |   2000
+ lane_performance (latest date) |      8
+ data_quality_results           |    120
+ document_chunks                |     17
+(8 rows)
+
+=== Risk level distribution (in-transit) ===
+ risk_level | count 
+------------+-------
+ low        |  1488
+ high       |   475
+ critical   |    20
+ medium     |    17
+(4 rows)
+
+=== AC-03: lane metrics - Gold table vs independent SQL on the raw shipments (diff columns must be 0) ===
+  lane_code  | sql_total | gold_total | sql_on_time | gold_on_time | sql_rate | gold_rate | diff_total | diff_on_time 
+-------------+-----------+------------+-------------+--------------+----------+-----------+------------+--------------
+ DXB-SIN-SEA |      6231 |       6231 |        2821 |         2821 |    45.27 |     45.27 |          0 |            0
+ FRA-JFK-AIR |      6297 |       6297 |        5307 |         5307 |    84.28 |     84.28 |          0 |            0
+ HKG-SYD-SEA |      6215 |       6215 |        5331 |         5331 |    85.78 |     85.78 |          0 |            0
+ MUM-DEL-ROA |      6261 |       6261 |        5314 |         5314 |    84.87 |     84.87 |          0 |            0
+ MUM-SHG-SEA |      6191 |       6191 |        5247 |         5247 |    84.75 |     84.75 |          0 |            0
+ ORD-LHR-AIR |      6142 |       6142 |        5177 |         5177 |    84.29 |     84.29 |          0 |            0
+ ROT-MUM-SEA |      6347 |       6347 |        5431 |         5431 |    85.57 |     85.57 |          0 |            0
+ SHG-LAX-SEA |      6316 |       6316 |        2811 |         2811 |    44.51 |     44.51 |          0 |            0
+(8 rows)
+
+=== AC-06: API response time in seconds (5 calls each) ===
+GET /shipments/at-risk?page_size=20
+  0.020338s (HTTP 200)
+  0.017288s (HTTP 200)
+  0.016994s (HTTP 200)
+  0.016059s (HTTP 200)
+  0.015509s (HTTP 200)
+GET /shipments/at-risk?risk_level=critical&page_size=20
+  0.006148s (HTTP 200)
+  0.006662s (HTTP 200)
+  0.006037s (HTTP 200)
+  0.006206s (HTTP 200)
+  0.006662s (HTTP 200)
+GET /shipments/summary
+  0.009307s (HTTP 200)
+  0.009761s (HTTP 200)
+  0.009981s (HTTP 200)
+  0.009470s (HTTP 200)
+  0.009503s (HTTP 200)
+GET /lanes/SHG-LAX-SEA/performance
+  0.004589s (HTTP 200)
+  0.004449s (HTTP 200)
+  0.004769s (HTTP 200)
+  0.004647s (HTTP 200)
+  0.005318s (HTTP 200)
+=== AC-11: authentication checks ===
+no token on /shipments/at-risk -> 401
+analyst on approve endpoint   -> 403
+=== AC-10: OpenAPI paths served at /docs ===
+  POST   /auth/login
+  GET    /auth/me
+  POST   /chat/
+  GET    /health
+  GET    /lanes/
+  GET    /lanes/{lane_code}/performance
+  GET    /mitigations/
+  POST   /mitigations/{mitigation_id}/approve
+  POST   /mitigations/{shipment_id}/recommend
+  GET    /quality/latest
+  GET    /shipments/at-risk
+  GET    /shipments/summary
+  GET    /shipments/{shipment_id}
+=== AC-04: 10 agent runs, each recommendation must cite the playbook ===
+  SHP-051304  cited  reroute  4.5s
+  SHP-051392  cited  reroute  4.8s
+  SHP-051341  cited  reroute  4.4s
+  SHP-050353  cited  reroute  5.2s
+  SHP-050912  cited  reroute  3.9s
+  SHP-051414  cited  reroute  4.9s
+  SHP-050476  cited  reroute  13.2s
+  SHP-050537  cited  reroute  25.1s
+  SHP-051684  cited  reroute  22.4s
+  SHP-051662  cited  reroute  30.2s
+cited: 10/10   average time: 11.9s   corrected: 0   rule-based: 0
+=== Containers ===
+SERVICE    STATUS
+backend    Up 14 minutes (healthy)
+frontend   Up 18 minutes
+ollama     Up About an hour
+postgres   Up 51 minutes (healthy)

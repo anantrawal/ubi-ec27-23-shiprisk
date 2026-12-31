@@ -180,3 +180,15 @@ def test_lane_filter(tmp_path):
 def test_unknown_lane_is_rejected(tmp_path):
     with pytest.raises(ValueError):
         _generate(tmp_path, lane_codes=["NOPE"])
+
+
+def test_nothing_is_completed_in_the_future(tmp_path):
+    """An event that has not happened yet must stay open, or the score would use unknown data."""
+    with patch("bronze.generator.BRONZE_DIR", tmp_path):
+        from bronze.generator import generate
+        generate(n_historical=5000, n_in_transit=300, n_disruptions=100, seed=42, as_of=date(2026, 1, 15))
+    milestones = json.loads((tmp_path / "milestones.json").read_text())
+    shipments = json.loads((tmp_path / "shipments.json").read_text())
+    today = "2026-01-15T00:00:00+00:00"
+    assert max(m["actual_time"] for m in milestones if m["actual_time"]) <= today
+    assert max(s["actual_arrival"] for s in shipments if s["actual_arrival"]) <= today

@@ -109,7 +109,8 @@ def _make_shipment(idx: int, is_in_transit: bool, disrupted_lanes: set, lanes: l
     if is_in_transit:
         days_ago = random.uniform(0, avg_days * 0.7)
     else:
-        days_ago = random.uniform(avg_days + 1, 730)
+        # 1.6 = planned time plus the longest possible delay, so every one has already arrived
+        days_ago = random.uniform(avg_days * 1.6 + 1, 730)
 
     now = _now()
     planned_departure = now - timedelta(days=days_ago)
@@ -192,6 +193,8 @@ def _make_milestones(shipment: dict) -> list:
             # Delay accumulates toward the end of the journey
             accumulated_delay = delay_hours * (i / max(len(templates) - 1, 1))
             actual_time = planned_time + timedelta(hours=accumulated_delay + jitter)
+            if shipment["is_in_transit"] and actual_time > now:
+                actual_time = None      # running late: due already, but it has not happened yet
 
         milestones.append({
             "shipment_id": shipment["shipment_id"],
