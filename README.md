@@ -129,7 +129,13 @@ Measured on 31 December 2026. Every wrong result was a refusal of a question the
 
 ## 11. Screenshots
 
-See [docs/screenshots](docs/screenshots).
+| Dashboard | Shipment detail with agent draft |
+|---|---|
+| ![Dashboard](docs/screenshots/01_dashboard.png) | ![Shipment detail](docs/screenshots/02_shipment_detail.png) |
+| **Approvals** | **Lane analytics and data quality** |
+| ![Approvals](docs/screenshots/03_approvals.png) | ![Lane analytics](docs/screenshots/04_lane_analytics.png) |
+
+![AI assistant](docs/screenshots/05_ai_assistant.png)
 
 ## 12. Acknowledgements and AI assistance
 

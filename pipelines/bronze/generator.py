@@ -151,6 +151,17 @@ def _make_shipment(idx: int, is_in_transit: bool, disrupted_lanes: set) -> dict:
     }
 
 
+def _milestone_location(event: str, lane: dict) -> str:
+    """City where a milestone happens."""
+    if "Destination" in event or "Delivered" in event:
+        return lane["destination"]
+    if "Transhipment" in event:
+        return "Transhipment port"
+    if "Checkpoint" in event:
+        return "En route"
+    return lane["origin"]
+
+
 def _make_milestones(shipment: dict) -> list:
     mode = shipment["mode"]
     templates = MILESTONE_TEMPLATES.get(mode, MILESTONE_TEMPLATES["road"])
@@ -161,6 +172,7 @@ def _make_milestones(shipment: dict) -> list:
 
     milestones = []
     delay_hours = shipment["delay_hours"]
+    lane = next(x for x in LANES if x["lane_code"] == shipment["lane_code"])
 
     for i, event in enumerate(templates):
         planned_time = planned_dep + timedelta(hours=step * i)
@@ -180,7 +192,7 @@ def _make_milestones(shipment: dict) -> list:
             "event_name": event,
             "planned_time": planned_time.isoformat(),
             "actual_time": actual_time.isoformat() if actual_time else None,
-            "location": shipment["lane_code"].split("-")[i % 2],  # rough location
+            "location": _milestone_location(event, lane),
             "sequence": i,
         })
 

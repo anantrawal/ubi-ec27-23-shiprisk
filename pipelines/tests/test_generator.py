@@ -146,3 +146,12 @@ def test_lane_origin_ne_destination():
         assert lane["origin"] != lane["destination"], (
             f"Lane {lane['lane_code']}: origin must differ from destination"
         )
+
+
+def test_milestone_locations_match_the_event():
+    from bronze.generator import LANES, _milestone_location
+    lane = LANES[1]     # Shanghai to Los Angeles
+    assert _milestone_location("Customs Clearance at Origin", lane) == "Shanghai"
+    assert _milestone_location("Arrived at Transhipment Port", lane) == "Transhipment port"
+    assert _milestone_location("Customs Clearance at Destination", lane) == "Los Angeles"
+    assert _milestone_location("Cargo Delivered", lane) == "Los Angeles"

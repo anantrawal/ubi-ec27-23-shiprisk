@@ -58,7 +58,7 @@ export default function ChatPanel({ onClose }) {
               lineHeight: 1.5,
               whiteSpace: 'pre-wrap',
             }}>
-              {msg.text}
+              {msg.text.replaceAll('**', '')}
             </div>
             {/* Citations */}
             {msg.citations?.length > 0 && (
