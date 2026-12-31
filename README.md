@@ -78,6 +78,8 @@ cp .env.example .env      # then set POSTGRES_PASSWORD and SECRET_KEY
 
 ## 7. Run locally
 
+On macOS, do not clone into Desktop, Documents or an iCloud folder. Docker may fail to read files there.
+
 ```bash
 docker compose up --build -d
 
@@ -138,6 +140,8 @@ Measured on 31 December 2026. Every wrong result was a refusal of a question the
 ![AI assistant](docs/screenshots/05_ai_assistant.png)
 
 ![Shipment timeline](docs/screenshots/06_shipment_timeline.png)
+
+![Agent trace, steps 3 to 7](docs/screenshots/07_agent_trace.png)
 
 ## 12. Acknowledgements and AI assistance
 
