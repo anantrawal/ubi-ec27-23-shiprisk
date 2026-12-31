@@ -29,7 +29,7 @@ def _db_conn():
     )
 
 
-def compute_lane_performance(shipments: pd.DataFrame, lanes: pd.DataFrame) -> pd.DataFrame:
+def compute_lane_performance(shipments: pd.DataFrame, lanes: pd.DataFrame, as_of: date = None) -> pd.DataFrame:
     print("[gold] computing lane_performance...")
     historical = shipments[~shipments["is_in_transit"]].copy()
     historical["on_time"] = historical["delay_hours"] <= 4
@@ -45,7 +45,7 @@ def compute_lane_performance(shipments: pd.DataFrame, lanes: pd.DataFrame) -> pd
     agg["on_time_rate"]  = (agg["on_time_count"] / agg["total_shipments"] * 100).round(2)
     agg["avg_delay_days"] = agg["avg_delay_days"].round(2)
     agg["p95_delay_days"] = agg["p95_delay_days"].round(2)
-    agg["computed_date"]  = date.today()
+    agg["computed_date"]  = as_of or date.today()
 
     out = GOLD_DIR / "lane_performance.parquet"
     agg.to_parquet(out, index=False)
@@ -83,12 +83,13 @@ def risk_level(score: float) -> str:
 
 
 def compute_risk_scores(shipments: pd.DataFrame, disruptions: pd.DataFrame,
-                        lane_perf: pd.DataFrame, milestones: pd.DataFrame) -> pd.DataFrame:
+                        lane_perf: pd.DataFrame, milestones: pd.DataFrame,
+                        as_of: date = None) -> pd.DataFrame:
     """Risk score 0-100 = lane history (max 40) + active disruption on route (30)
     + delay observed so far (max 20) + disruption severity (max 10)."""
     print("[gold] computing shipment risk scores...")
     in_transit = shipments[shipments["is_in_transit"]].copy()
-    today = date.today()
+    today = as_of or date.today()
 
     active = disruptions[
         (pd.to_datetime(disruptions["start_date"]).dt.date <= today) &
@@ -124,7 +125,7 @@ def compute_risk_scores(shipments: pd.DataFrame, disruptions: pd.DataFrame,
 
 
 def load_to_postgres(lane_perf, risk_scores, shipments, milestones,
-                     disruptions, lanes, qc_results):
+                     disruptions, lanes, qc_results, as_of=None):
     print("[gold] loading data into PostgreSQL...")
     conn = _db_conn()
     cur  = conn.cursor()
@@ -234,8 +235,9 @@ def load_to_postgres(lane_perf, risk_scores, shipments, milestones,
                   int(row["severity"]),
                   str(row["description"]) if not pd.isna(row["description"]) else ""))
 
-        # Lane performance
-        today = date.today()
+        # Lane performance: the run date is replaced as a whole
+        today = as_of or date.today()
+        cur.execute("DELETE FROM lane_performance WHERE computed_date = %s", (today,))
         for _, row in lane_perf.iterrows():
             lane_id = lane_id_map.get(str(row["lane_code"]))
             if not lane_id:

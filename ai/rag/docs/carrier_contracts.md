@@ -1,15 +1,15 @@
 # Carrier Service Level Summaries
 
-## MaerskLine
+## NorthWake
 
 **Transit time commitment:** Mumbai–Shanghai: 18 days ± 2 days. Shanghai–Los Angeles: 14 days ± 2 days.
 **On-time guarantee:** 85% on-time delivery rate. Penalty of $500/day for delays beyond SLA.
-**Re-routing policy:** MaerskLine offers free re-routing for port congestion if requested within 24 hours of disruption notification.
+**Re-routing policy:** NorthWake offers free re-routing for port congestion if requested within 24 hours of disruption notification.
 **Customer notification:** Carrier will notify consignee within 12 hours of any delay exceeding 48 hours.
 
 ---
 
-## MSC (Mediterranean Shipping Company)
+## Tidemark
 
 **Transit time commitment:** Rotterdam–Mumbai: 22 days ± 3 days.
 **On-time guarantee:** 80% on-time delivery rate.
@@ -18,7 +18,7 @@
 
 ---
 
-## DHL Express
+## SkyLark Express
 
 **Transit time commitment:** Frankfurt–New York: 1 day (next business day). Chicago–London: 1 day.
 **On-time guarantee:** 95% on-time for air express shipments. Full refund for missed commitments.
@@ -27,7 +27,7 @@
 
 ---
 
-## CMA-CGM
+## CoralBay
 
 **Transit time commitment:** Hong Kong–Sydney: 12 days ± 2 days. Dubai–Singapore: 10 days ± 1 day.
 **On-time guarantee:** 82% on-time delivery rate.
@@ -36,7 +36,7 @@
 
 ---
 
-## BlueDart (Road)
+## RedKite (Road)
 
 **Transit time commitment:** Mumbai–Delhi: 2 days. Same-day pickup available.
 **On-time guarantee:** 90% on-time for road shipments within India.

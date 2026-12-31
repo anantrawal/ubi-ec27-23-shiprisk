@@ -1,11 +1,11 @@
-from typing import Optional
+from typing import Literal, Optional
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy import func
 from sqlalchemy.orm import Session, joinedload
 
 from core.dependencies import get_current_user
 from db.session import get_db
-from models.orm import Shipment, RiskScore, User
+from models.orm import RiskScore, Shipment, TransportMode, User
 from models.schemas import PaginatedResponse, RiskSummary, ShipmentDetail, ShipmentListItem
 import math
 
@@ -14,9 +14,10 @@ router = APIRouter(prefix="/shipments", tags=["shipments"])
 
 @router.get("/at-risk", response_model=PaginatedResponse)
 def get_at_risk_shipments(
-    risk_level: Optional[str] = Query(None, description="Filter: low|medium|high|critical"),
+    search: Optional[str] = Query(None, max_length=50, description="Part of a shipment ID"),
+    risk_level: Optional[Literal["low", "medium", "high", "critical"]] = Query(None),
     carrier: Optional[str] = Query(None),
-    mode: Optional[str] = Query(None),
+    mode: Optional[TransportMode] = Query(None),
     page: int = Query(1, ge=1),
     page_size: int = Query(20, ge=1, le=100),
     db: Session = Depends(get_db),
@@ -33,12 +34,14 @@ def get_at_risk_shipments(
         .filter(Shipment.is_in_transit.is_(True))
     )
 
+    if search:
+        q = q.filter(Shipment.shipment_id.ilike(f"%{search.strip()}%"))
     if risk_level:
         q = q.filter(RiskScore.risk_level == risk_level)
     if carrier:
         q = q.filter(Shipment.carrier.ilike(f"%{carrier}%"))
     if mode:
-        q = q.filter(Shipment.mode == mode)
+        q = q.filter(Shipment.mode == mode.value)
 
     q = q.order_by(RiskScore.score.desc(), Shipment.planned_arrival.asc())
 

@@ -1,12 +1,12 @@
 from datetime import datetime, timezone
-from fastapi import APIRouter, Depends, HTTPException, status, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from sqlalchemy.orm import Session
 
 from core.dependencies import get_current_user, require_lead
 from db.session import get_db
-from models.orm import Mitigation, AuditLog, Shipment, User
+from models.orm import AuditLog, Mitigation, MitigationStatus, Shipment, User
 from models.schemas import MitigationOut, ApprovalRequest
-from typing import List
+from typing import List, Optional
 
 router = APIRouter(prefix="/mitigations", tags=["mitigations"])
 
@@ -84,7 +84,7 @@ def approve_mitigation(
         old_value=old_status,
         new_value=new_status,
         performed_by=current_user.id,
-        request_id=request.headers.get("X-Request-ID"),
+        request_id=getattr(request.state, "request_id", None),
     )
     db.add(audit)
     db.commit()
@@ -94,11 +94,14 @@ def approve_mitigation(
 
 @router.get("/", response_model=List[MitigationOut])
 def list_mitigations(
-    status_filter: str = None,
+    status_filter: Optional[MitigationStatus] = Query(None),
+    page: int = Query(1, ge=1),
+    page_size: int = Query(100, ge=1, le=100),
     db: Session = Depends(get_db),
     _: User = Depends(get_current_user),
 ):
     q = db.query(Mitigation)
     if status_filter:
-        q = q.filter(Mitigation.status == status_filter)
-    return q.order_by(Mitigation.created_at.desc()).limit(100).all()
+        q = q.filter(Mitigation.status == status_filter.value)
+    q = q.order_by(Mitigation.created_at.desc(), Mitigation.id.desc())
+    return q.offset((page - 1) * page_size).limit(page_size).all()

@@ -14,7 +14,7 @@ def ask(monkeypatch):
             return reply
         chunk = {"doc_name": "mitigation_playbook", "section": "1. Port Congestion",
                  "chunk_index": 0, "content": "Re-route via an alternate port.", "similarity": similarity}
-        monkeypatch.setattr(rag, "_retrieve", lambda question, top_k=None: [chunk])
+        monkeypatch.setattr(rag, "_retrieve", lambda question, top_k=None, doc_name=None: [chunk])
         monkeypatch.setattr(rag, "_call_ollama", model)
         return rag.ask_rag("any question")
     return _ask
@@ -36,6 +36,23 @@ def test_model_refusal_becomes_the_standard_answer(ask):
     result = ask(0.75, "NOT_FOUND")
     assert result.answer == rag.NOT_FOUND_RESPONSE
     assert result.citations == []
+
+
+def test_trace_shows_the_search_and_the_answer(ask):
+    result = ask(0.75, "Re-route via an alternate port.")
+    assert [s["tool_calls"][0] for s in result.trace] == ["search_documents", "answer_from_sources"]
+
+
+def test_document_filter_reaches_the_search(monkeypatch):
+    seen = {}
+
+    def fake_retrieve(question, top_k=None, doc_name=None):
+        seen["doc_name"] = doc_name
+        return []
+    monkeypatch.setattr(rag, "_retrieve", fake_retrieve)
+    result = rag.ask_rag("any question", "carrier_contracts")
+    assert seen["doc_name"] == "carrier_contracts"
+    assert result.answer == rag.NOT_FOUND_RESPONSE
 
 
 def test_cosine_similarity():

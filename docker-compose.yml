@@ -59,10 +59,10 @@ services:
     build:
       context: ./frontend
       dockerfile: Dockerfile
+      args:                      # read when the image is built
+        VITE_API_BASE_URL: ${VITE_API_BASE_URL:-http://localhost:8000}
     container_name: shiprisk_frontend
     restart: unless-stopped
-    environment:
-      VITE_API_BASE_URL: http://localhost:8000
     ports:
       - "5173:80"
     depends_on:

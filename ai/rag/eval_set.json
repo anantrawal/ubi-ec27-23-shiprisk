@@ -15,7 +15,7 @@
   },
   {
     "id": "Q03",
-    "question": "What is MaerskLine's on-time delivery guarantee percentage?",
+    "question": "What is NorthWake's on-time delivery guarantee percentage?",
     "expected_contains": ["85%"],
     "unanswerable": false,
     "source": "carrier_contracts"
@@ -36,7 +36,7 @@
   },
   {
     "id": "Q06",
-    "question": "What is DHL Express's on-time guarantee for air express shipments?",
+    "question": "What is SkyLark Express's on-time guarantee for air express shipments?",
     "expected_contains": ["95%"],
     "unanswerable": false,
     "source": "carrier_contracts"
@@ -64,14 +64,14 @@
   },
   {
     "id": "Q10",
-    "question": "How long does BlueDart take for a Mumbai to Delhi road shipment?",
+    "question": "How long does RedKite take for a Mumbai to Delhi road shipment?",
     "expected_contains": ["2 days"],
     "unanswerable": false,
     "source": "carrier_contracts"
   },
   {
     "id": "Q11",
-    "question": "What is MSC's re-routing lead time requirement?",
+    "question": "What is Tidemark's re-routing lead time requirement?",
     "expected_contains": ["48-hour", "48 hour"],
     "unanswerable": false,
     "source": "carrier_contracts"
@@ -85,7 +85,7 @@
   },
   {
     "id": "Q13",
-    "question": "What is the current stock price of MaerskLine?",
+    "question": "What is the current stock price of NorthWake?",
     "expected_contains": ["not found", "not in", "cannot", "no information"],
     "unanswerable": true,
     "source": null,
@@ -101,7 +101,7 @@
   },
   {
     "id": "Q15",
-    "question": "Who is the CEO of CMA-CGM?",
+    "question": "Who is the CEO of CoralBay?",
     "expected_contains": ["not found", "not in", "cannot", "no information"],
     "unanswerable": true,
     "source": null,

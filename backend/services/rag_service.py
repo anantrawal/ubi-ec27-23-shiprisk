@@ -48,7 +48,8 @@ def _db_conn():
     )
 
 
-def _retrieve(question: str, top_k: int = None) -> List[dict]:
+def _retrieve(question: str, top_k: int = None, doc_name: str = None) -> List[dict]:
+    """Best matching chunks. doc_name is a metadata filter: search one document only."""
     top_k = top_k or settings.TOP_K_RETRIEVAL
     query_embedding = _get_embedding(question)
 
@@ -58,7 +59,8 @@ def _retrieve(question: str, top_k: int = None) -> List[dict]:
         cur.execute("""
             SELECT id, doc_name, section, chunk_index, content, embedding
             FROM document_chunks
-        """)
+            WHERE %(doc)s::text IS NULL OR doc_name = %(doc)s
+        """, {"doc": doc_name})
         rows = cur.fetchall()
     finally:
         cur.close()
@@ -104,19 +106,36 @@ NOT_FOUND_RESPONSE = (
 )
 
 # Below this similarity the question is treated as outside the corpus. Set from the evaluation
-# set: unanswerable questions scored at most 0.571, answerable ones at least 0.621.
+# set: unanswerable questions scored at most 0.583, answerable ones at least 0.621.
 SIMILARITY_THRESHOLD = 0.6
 REFUSAL = "NOT_FOUND"      # what the model is told to reply when the sources lack the answer
 
 
-def ask_rag(question: str) -> ChatResponse:
+def _best_match(chunks: List[dict]) -> str:
+    if not chunks:
+        return "no matching section"
+    best = chunks[0]
+    where = best["doc_name"] + (f" > {best['section']}" if best.get("section") else "")
+    return f"best match {best['similarity']:.2f} (needs {SIMILARITY_THRESHOLD}): {where}"
+
+
+def ask_rag(question: str, document: str = None) -> ChatResponse:
+    """Answer from the documents, or decline. The trace lists each step taken."""
+    trace = []
+
+    def step(name: str, args: dict = None, result: str = "") -> None:
+        trace.append({"step": len(trace) + 1, "tool_calls": [name], "args": args,
+                      "results": [{"tool": name, "content": result}] if result else []})
+
     try:
-        chunks = _retrieve(question, top_k=4)
+        chunks = _retrieve(question, top_k=4, doc_name=document)
     except Exception as e:
         return ChatResponse(answer=f"RAG service error: {e}", citations=[])
 
+    step("search_documents", {"document": document or "all", "top_k": 4}, _best_match(chunks))
     if not chunks or chunks[0]["similarity"] < SIMILARITY_THRESHOLD:
-        return ChatResponse(answer=NOT_FOUND_RESPONSE, citations=[])
+        step("decline", result="similarity too low; the language model was not called")
+        return ChatResponse(answer=NOT_FOUND_RESPONSE, citations=[], trace=trace)
 
     context_parts = []
     citations = []
@@ -152,5 +171,7 @@ Answer:"""
         answer = f"[LLM unavailable: {e}] Based on retrieved sources: {context_parts[0][:300]}"
 
     if REFUSAL in answer[:40]:
-        return ChatResponse(answer=NOT_FOUND_RESPONSE, citations=[])
-    return ChatResponse(answer=answer, citations=citations)
+        step("decline", result="the language model found no answer in the sources")
+        return ChatResponse(answer=NOT_FOUND_RESPONSE, citations=[], trace=trace)
+    step("answer_from_sources", result=f"{len(citations)} sources given to the language model")
+    return ChatResponse(answer=answer, citations=citations, trace=trace)

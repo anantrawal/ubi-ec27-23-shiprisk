@@ -284,3 +284,29 @@ def test_unknown_lane_uses_common_error_schema():
     assert r.json()["detail"] == "Lane not found"
     assert set(r.json()) == {"error", "detail", "request_id"}
     assert r.json()["request_id"] == r.headers["X-Request-ID"]
+
+
+def test_validation_error_uses_common_error_schema():
+    r = client.get("/shipments/at-risk?mode=boat", headers=_auth(_login("analyst")))
+    assert r.status_code == 422
+    assert set(r.json()) == {"error", "detail", "request_id"}
+    assert "mode" in r.json()["detail"]
+
+
+def test_search_by_shipment_id():
+    headers = _auth(_login("analyst"))
+    assert client.get("/shipments/at-risk?search=test-01", headers=headers).json()["total"] == 1
+    assert client.get("/shipments/at-risk?search=SHP-999", headers=headers).json()["total"] == 0
+
+
+def test_audit_row_stores_the_request_id():
+    from models.orm import AuditLog
+    db = TestingSessionLocal()
+    m = Mitigation(shipment_id=db.query(Shipment).first().id, action_type="monitor",
+                   status="pending", recommendation="Keep monitoring.")
+    db.add(m)
+    db.commit()
+    r = client.post(f"/mitigations/{m.id}/approve", json={"approved": True}, headers=_auth(_login("lead")))
+    assert r.status_code == 200
+    assert db.query(AuditLog).one().request_id == r.headers["X-Request-ID"]
+    db.close()

@@ -25,7 +25,7 @@ export default function DashboardPage() {
   const [summary, setSummary] = useState(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(false)
-  const [filters, setFilters] = useState({ risk_level: '', carrier: '', mode: '', page: 1 })
+  const [filters, setFilters] = useState({ search: '', risk_level: '', carrier: '', mode: '', page: 1 })
   const navigate = useNavigate()
 
   const fetchData = useCallback(async () => {
@@ -33,6 +33,7 @@ export default function DashboardPage() {
     setError(false)
     try {
       const params = { page: filters.page, page_size: 20 }
+      if (filters.search) params.search = filters.search
       if (filters.risk_level) params.risk_level = filters.risk_level
       if (filters.carrier) params.carrier = filters.carrier
       if (filters.mode) params.mode = filters.mode
@@ -73,6 +74,11 @@ export default function DashboardPage() {
 
       {/* Filters */}
       <div className="card" style={{ marginBottom: '1rem', display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'flex-end' }}>
+        <div style={{ flex: 2, minWidth: 180 }}>
+          <label style={{ display: 'block', marginBottom: 4, fontSize: '0.75rem', color: 'var(--text-secondary)' }}>Shipment ID</label>
+          <input placeholder="Search by shipment ID…" value={filters.search}
+            onChange={e => setFilters(f => ({ ...f, search: e.target.value, page: 1 }))} />
+        </div>
         <div style={{ flex: 1, minWidth: 140 }}>
           <label style={{ display: 'block', marginBottom: 4, fontSize: '0.75rem', color: 'var(--text-secondary)' }}>Risk Level</label>
           <select value={filters.risk_level} onChange={e => setFilters(f => ({ ...f, risk_level: e.target.value, page: 1 }))}>
@@ -90,7 +96,7 @@ export default function DashboardPage() {
           <input placeholder="Filter by carrier…" value={filters.carrier}
             onChange={e => setFilters(f => ({ ...f, carrier: e.target.value, page: 1 }))} />
         </div>
-        <button className="btn-secondary" onClick={() => setFilters({ risk_level: '', carrier: '', mode: '', page: 1 })}>
+        <button className="btn-secondary" onClick={() => setFilters({ search: '', risk_level: '', carrier: '', mode: '', page: 1 })}>
           Clear
         </button>
       </div>

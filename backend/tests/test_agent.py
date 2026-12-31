@@ -7,7 +7,7 @@ import pytest
 from services import agent_service as ag
 
 SHIPMENT = {
-    "shipment_id": "SHP-050353", "carrier": "DHL", "mode": "sea", "status": "delayed",
+    "shipment_id": "SHP-050353", "carrier": "SkyLark", "mode": "sea", "status": "delayed",
     "cargo_type": "Electronics", "lane_code": "SHG-LAX-SEA",
     "origin_port": "Shanghai", "destination_port": "Los Angeles",
     "planned_arrival": "2027-01-01T06:15:26+00:00", "actual_arrival": None,
@@ -55,11 +55,12 @@ def scripted_llm(*answers):
     return llm
 
 
-GOOD_PLAN = json.dumps({"search_playbook": True, "query": "port congestion mitigation"})
+GOOD_PLAN = json.dumps({"tools": ["get_lane_stats", "get_active_disruptions", "search_playbook"],
+                        "query": "port congestion mitigation"})
 GOOD_REC = json.dumps({
     "action_type": "reroute",
     "recommendation": "Shipment SHP-050353 is critical (78.2) with active port congestion at Los Angeles; re-route.",
-    "expected_impact": "Reduces expected delay by about 2 days.",
+    "expected_impact": "Avoids the congested port.",
 })
 
 
@@ -83,36 +84,53 @@ def test_trace_records_every_step_in_order():
     final = run(tools, scripted_llm(GOOD_PLAN, GOOD_REC))
     kinds = [(t["type"], (t["tool_calls"] or [t["purpose"]])[0]) for t in final["tool_trace"]]
     assert kinds == [
-        ("tool_call", "get_shipment"), ("tool_call", "get_lane_stats"),
+        ("tool_call", "get_shipment"), ("llm", "choose_tools"), ("tool_call", "get_lane_stats"),
         ("tool_call", "get_active_disruptions"), ("tool_call", "get_active_disruptions"),
-        ("llm", "plan"), ("tool_call", "search_playbook"), ("llm", "recommend"),
+        ("tool_call", "search_playbook"), ("llm", "recommend"),
     ]
     assert [t["step"] for t in final["tool_trace"]] == list(range(1, 8))
 
 
-def test_playbook_skipped_when_low_risk_and_llm_declines():
-    low = dict(SHIPMENT, risk_level="low", risk_score=6.0)
-    tools, calls = make_tools(shipment=low)
-    plan = json.dumps({"search_playbook": False, "query": ""})
-    rec = json.dumps({"action_type": "monitor",
+LOW = dict(SHIPMENT, risk_level="low", risk_score=6.0)
+MONITOR = json.dumps({"action_type": "monitor",
                       "recommendation": "Shipment SHP-050353 is low risk (6.0); keep monitoring it.",
                       "expected_impact": "No extra cost."})
-    final = run(tools, scripted_llm(plan, rec))
-    assert "search_playbook" not in [name for name, _ in calls]
+
+
+def test_only_the_tools_the_model_chose_are_run():
+    tools, calls = make_tools(shipment=LOW)
+    plan = json.dumps({"tools": ["get_lane_stats"], "query": ""})
+    final = run(tools, scripted_llm(plan, MONITOR))
+    assert [name for name, _ in calls] == ["get_shipment", "get_lane_stats"]
+    assert final["tool_trace"][2]["selected_by"] == "model"
     assert final["result"]["action_type"] == "monitor"
 
 
-def test_guardrail_forces_playbook_for_critical_even_if_llm_declines():
+def test_model_may_choose_no_tools_for_a_low_risk_shipment():
+    tools, calls = make_tools(shipment=LOW)
+    final = run(tools, scripted_llm(json.dumps({"tools": [], "query": ""}), MONITOR))
+    assert [name for name, _ in calls] == ["get_shipment"]
+    assert final["result"]["action_type"] == "monitor"
+
+
+def test_guardrail_adds_required_tools_for_critical():
     tools, calls = make_tools()
-    plan = json.dumps({"search_playbook": False, "query": "x"})
-    final = run(tools, scripted_llm(plan, GOOD_REC))
-    assert "search_playbook" in [name for name, _ in calls]
-    assert "guardrail" in final["plan"]["decided_by"]
+    final = run(tools, scripted_llm(json.dumps({"tools": ["get_lane_stats"], "query": "x"}), GOOD_REC, GOOD_REC))
+    chosen_by = {t["tool_calls"][0]: t["selected_by"] for t in final["tool_trace"] if t["tool_calls"]}
+    assert chosen_by["get_lane_stats"] == "model"
+    assert chosen_by["get_active_disruptions"] == "guardrail"
+    assert chosen_by["search_playbook"] == "guardrail"
+
+
+def test_invented_tool_names_are_ignored():
+    tools, calls = make_tools(shipment=LOW)
+    run(tools, scripted_llm(json.dumps({"tools": ["send_email", "get_lane_stats"], "query": ""}), MONITOR))
+    assert [name for name, _ in calls] == ["get_shipment", "get_lane_stats"]
 
 
 def test_invalid_llm_output_falls_back_to_rule_based():
     tools, _ = make_tools(disruptions_by_place={"Los Angeles": [DISRUPTION]})
-    final = run(tools, scripted_llm("not json at all", "still not json"))
+    final = run(tools, scripted_llm("not json at all", "still not json", "no"))
     assert final["result"]["action_type"] == "reroute"      # critical + disruption
     assert "Rule-based fallback" in final["result"]["recommendation"]
 
@@ -120,7 +138,7 @@ def test_invalid_llm_output_falls_back_to_rule_based():
 def test_unknown_action_type_is_replaced():
     tools, _ = make_tools()
     bad = json.dumps({"action_type": "do_nothing", "recommendation": "x" * 40, "expected_impact": "n/a"})
-    final = run(tools, scripted_llm(GOOD_PLAN, bad))
+    final = run(tools, scripted_llm(GOOD_PLAN, bad, bad))
     assert final["result"]["action_type"] in ag.ACTION_TYPES
     assert final["result"]["action_type"] == "escalate"     # critical, no disruption
 
@@ -153,3 +171,58 @@ def test_recommendation_cites_the_retrieved_playbook_section():
     tools, _ = make_tools(disruptions_by_place={"Los Angeles": [DISRUPTION]})
     final = run(tools, scripted_llm(GOOD_PLAN, GOOD_REC))
     assert "Sources: mitigation_playbook > 1. Port Congestion" in final["result"]["recommendation"]
+
+
+def test_playbook_search_never_returns_other_documents(monkeypatch):
+    """Another carrier's contract must not be cited as a source for this shipment."""
+    seen = {}
+
+    def fake_retrieve(question, top_k=None, doc_name=None):
+        seen["doc_name"] = doc_name
+        return []
+    monkeypatch.setattr(ag, "_retrieve", fake_retrieve)
+    ag._make_tools(None)["search_playbook"].invoke({"query": "critical shipment"})
+    assert seen["doc_name"] == "mitigation_playbook"
+
+
+OTHER = dict(DISRUPTION, type="other", severity=3)
+
+
+def _rec(action, text, impact="Less risk."):
+    return json.dumps({"action_type": action, "recommendation": text, "expected_impact": impact})
+
+
+def test_action_not_allowed_by_the_playbook_is_corrected():
+    """Low risk means monitor only, so a customer notice is sent back to the model once."""
+    tools, _ = make_tools(shipment=LOW)
+    wrong = _rec("notify_customer", "Shipment SHP-050353 is low risk; notify the customer.")
+    final = run(tools, scripted_llm(GOOD_PLAN, wrong, MONITOR))
+    assert final["result"]["action_type"] == "monitor"
+    assert "allows only monitor" in final["tool_trace"][-2]["problems"][0]
+    assert final["tool_trace"][-1]["purpose"] == "correct_draft"
+
+
+def test_wrong_disruption_type_twice_uses_the_rule_based_draft():
+    tools, _ = make_tools(disruptions_by_place={"Los Angeles": [OTHER]})
+    wrong = _rec("reroute", "SHP-050353 is critical (78.2) because of port congestion at Los Angeles.")
+    final = run(tools, scripted_llm(GOOD_PLAN, wrong, wrong))
+    assert "Rule-based fallback" in final["result"]["recommendation"]
+    assert "congestion" not in final["result"]["recommendation"].split("Sources:")[0]
+
+
+def test_invented_figure_is_rejected_and_rounded_fact_is_accepted():
+    facts = json.dumps([SHIPMENT, LANE])
+    ok = json.loads(_rec("escalate", "SHP-050353 scores 78.2; the lane's p95 delay is 8 days."))
+    bad = json.loads(_rec("escalate", "SHP-050353 scores 78.2; escalate it now.", "Saves 1.8 days."))
+    assert ag._problems(ok, SHIPMENT, [], facts) == []
+    assert "1.8" in ag._problems(bad, SHIPMENT, [], facts)[0]
+
+
+def test_playbook_sections_about_other_disruptions_are_left_out(monkeypatch):
+    names = ["1. Port Congestion", "2. Weather Disruption", "5. Risk Score Thresholds", "6. Escalation Matrix"]
+    monkeypatch.setattr(ag, "_retrieve", lambda question, top_k=None, doc_name=None: [
+        {"doc_name": doc_name, "section": n, "content": "text"} for n in names])
+    search = ag._make_tools(None)["search_playbook"]
+    found = search.invoke({"query": "critical shipment", "disruption_types": ["weather"]})
+    assert "Port Congestion" not in found
+    assert "Weather" in found and "Risk Score Thresholds" in found

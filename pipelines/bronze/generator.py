@@ -10,7 +10,7 @@ Seeded for full reproducibility (AC-01).
 
 import json
 import random
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 import numpy as np
@@ -39,9 +39,10 @@ LANES = [
     {"lane_code": "ORD-LHR-AIR", "origin": "Chicago",   "destination": "London",      "mode": "air",  "avg_days": 1,  "origin_lat": 41.9742,  "origin_lon": -87.9073, "dest_lat": 51.4775,  "dest_lon": -0.4614},
 ]
 
+# Invented names: the assignment asks for fictional companies
 CARRIERS = [
-    "MaerskLine", "MSC", "CMA-CGM", "Evergreen",
-    "COSCO", "HapagLloyd", "DHL", "FedEx", "UPS", "BlueDart",
+    "NorthWake", "Tidemark", "CoralBay", "GreenSail",
+    "SilverKeel", "IronGull", "SkyLark", "JetFinch", "QuickHeron", "RedKite",
 ]
 
 CARGO_TYPES = ["Electronics", "Textiles", "Chemicals", "Automotive", "Food", "Pharma", "Machinery"]
@@ -82,8 +83,13 @@ DISRUPTION_LOCATIONS = [
 ]
 
 
+_as_of = None      # set by generate(); None means today
+
+
 def _now() -> datetime:
-    """Anchor 'now' to midnight UTC so the same seed gives identical output (AC-01)."""
+    """Anchor 'now' to midnight UTC so the same seed and date give identical output (AC-01)."""
+    if _as_of is not None:
+        return datetime(_as_of.year, _as_of.month, _as_of.day, tzinfo=timezone.utc)
     n = datetime.now(timezone.utc)
     return n.replace(hour=0, minute=0, second=0, microsecond=0)
 
@@ -93,8 +99,8 @@ def _rand_dt(base: datetime, min_hours: float, max_hours: float) -> datetime:
     return base + offset
 
 
-def _make_shipment(idx: int, is_in_transit: bool, disrupted_lanes: set) -> dict:
-    lane = random.choice(LANES)
+def _make_shipment(idx: int, is_in_transit: bool, disrupted_lanes: set, lanes: list = None) -> dict:
+    lane = random.choice(lanes or LANES)
     carrier = random.choice(CARRIERS)
     cargo = random.choice(CARGO_TYPES)
     avg_days = lane["avg_days"]
@@ -103,7 +109,8 @@ def _make_shipment(idx: int, is_in_transit: bool, disrupted_lanes: set) -> dict:
     if is_in_transit:
         days_ago = random.uniform(0, avg_days * 0.7)
     else:
-        days_ago = random.uniform(avg_days + 1, 730)
+        # 1.6 = planned time plus the longest possible delay, so every one has already arrived
+        days_ago = random.uniform(avg_days * 1.6 + 1, 730)
 
     now = _now()
     planned_departure = now - timedelta(days=days_ago)
@@ -186,6 +193,8 @@ def _make_milestones(shipment: dict) -> list:
             # Delay accumulates toward the end of the journey
             accumulated_delay = delay_hours * (i / max(len(templates) - 1, 1))
             actual_time = planned_time + timedelta(hours=accumulated_delay + jitter)
+            if shipment["is_in_transit"] and actual_time > now:
+                actual_time = None      # running late: due already, but it has not happened yet
 
         milestones.append({
             "shipment_id": shipment["shipment_id"],
@@ -235,8 +244,21 @@ def generate(
     n_in_transit: int = 2_000,
     n_disruptions: int = 300,
     seed: int = SEED,
+    as_of: date = None,
+    lane_codes: list = None,
 ) -> dict:
-    """Main entry point. Returns paths of written files."""
+    """Main entry point. Returns paths of written files.
+
+    as_of      : date to generate the data for (default: today, UTC)
+    lane_codes : only generate these lanes (default: all)
+    """
+    global _as_of
+    _as_of = as_of
+    lanes = [x for x in LANES if not lane_codes or x["lane_code"] in lane_codes]
+    unknown = set(lane_codes or []) - {x["lane_code"] for x in LANES}
+    if unknown:
+        raise ValueError(f"unknown lane codes: {', '.join(sorted(unknown))}")
+
     # Re-seed in case called with a different seed
     random.seed(seed)
     np.random.seed(seed)
@@ -247,14 +269,13 @@ def generate(
     disruptions = _make_disruptions(n_disruptions)
 
     # Which lanes are currently disrupted? (affects delay probability)
-    from datetime import date
     today = _now().date()
     disrupted_lanes = set()
     for d in disruptions:
         end = date.fromisoformat(d["end_date"]) if d["end_date"] else today + timedelta(days=999)
         if date.fromisoformat(d["start_date"]) <= today <= end:
             # Map disruption location to lane codes
-            for lane in LANES:
+            for lane in lanes:
                 if d["location"] in (lane["origin"], lane["destination"]):
                     disrupted_lanes.add(lane["lane_code"])
 
@@ -264,14 +285,14 @@ def generate(
     historical = []
     milestones = []
     for i in range(1, n_historical + 1):
-        s = _make_shipment(i, is_in_transit=False, disrupted_lanes=disrupted_lanes)
+        s = _make_shipment(i, is_in_transit=False, disrupted_lanes=disrupted_lanes, lanes=lanes)
         historical.append(s)
         milestones.extend(_make_milestones(s))
 
     print(f"[generator] generating {n_in_transit} in-transit shipments...")
     in_transit = []
     for i in range(n_historical + 1, n_historical + n_in_transit + 1):
-        s = _make_shipment(i, is_in_transit=True, disrupted_lanes=disrupted_lanes)
+        s = _make_shipment(i, is_in_transit=True, disrupted_lanes=disrupted_lanes, lanes=lanes)
         in_transit.append(s)
         milestones.extend(_make_milestones(s))
 
@@ -296,9 +317,9 @@ def generate(
     print(f"[generator] wrote {len(disruptions)} disruptions → {path}")
 
     path = BRONZE_DIR / "lanes.json"
-    path.write_text(json.dumps(LANES, indent=2))
+    path.write_text(json.dumps(lanes, indent=2))
     files["lanes"] = str(path)
-    print(f"[generator] wrote {len(LANES)} lanes → {path}")
+    print(f"[generator] wrote {len(lanes)} lanes → {path}")
 
     return files
 
