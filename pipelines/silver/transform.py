@@ -17,6 +17,12 @@ SILVER_DIR.mkdir(parents=True, exist_ok=True)
 QC_RESULTS = []  # collected and returned to pipeline runner
 
 
+def _parse_times(column: pd.Series) -> pd.Series:
+    """Parse ISO 8601 times. The format is explicit because pandas otherwise copies the
+    first row's format and silently drops times that fall on a whole second."""
+    return pd.to_datetime(column, utc=True, format="ISO8601", errors="coerce")
+
+
 def _record_qc(run_id: str, check: str, table: str, passed: bool,
                rows_checked: int, rows_failed: int, details: str = ""):
     QC_RESULTS.append({
@@ -40,7 +46,7 @@ def transform_shipments(run_id: str) -> pd.DataFrame:
 
     # Parse datetimes
     for col in ["planned_departure", "actual_departure", "planned_arrival", "actual_arrival"]:
-        df[col] = pd.to_datetime(df[col], utc=True, errors="coerce")
+        df[col] = _parse_times(df[col])
 
     # QC-1: No null shipment_id
     null_ids = df["shipment_id"].isna().sum()
@@ -81,7 +87,7 @@ def transform_milestones(run_id: str, shipments_df: pd.DataFrame) -> pd.DataFram
     df = pd.DataFrame(raw)
 
     for col in ["planned_time", "actual_time"]:
-        df[col] = pd.to_datetime(df[col], utc=True, errors="coerce")
+        df[col] = _parse_times(df[col])
 
     # QC-4: Milestones in chronological order per shipment
     df_sorted = df.sort_values(["shipment_id", "sequence"])

@@ -1,0 +1,159 @@
+{
+  "summary": {
+    "questions": 10,
+    "answerable": 6,
+    "unanswerable": 4,
+    "retrieval_hit_rate": 1.0,
+    "answers_given": 5,
+    "answers_given_with_citation": 5,
+    "answer_keyword_rate": 0.833,
+    "unanswerable_declined_rate": 1.0,
+    "similarity_threshold": 0.6,
+    "mode": "full"
+  },
+  "results": [
+    {
+      "id": "H01",
+      "question": "How quickly must a customer be told about a strike?",
+      "unanswerable": false,
+      "top_similarity": 0.793,
+      "cited_docs": [],
+      "seconds": 0.2,
+      "answer": "I could not find relevant information in the available sources (mitigation playbook, carrier contracts, notification templates) to answer this question.",
+      "retrieval_hit": true,
+      "wrongly_declined": true,
+      "has_citation": false,
+      "keyword_hit": false,
+      "pass": false
+    },
+    {
+      "id": "H02",
+      "question": "When is a customs hold escalated?",
+      "unanswerable": false,
+      "top_similarity": 0.762,
+      "cited_docs": [
+        "mitigation_playbook",
+        "notification_templates"
+      ],
+      "seconds": 7.2,
+      "answer": "According to Source 2: mitigation_playbook, 6. Escalation Matrix, a customs hold is escalated to the Trade Compliance Team if the customs hold is greater than 5 days.\n\n(Source 2: mitigation_playbook, 6. Escalation Matrix)",
+      "retrieval_hit": true,
+      "wrongly_declined": false,
+      "has_citation": true,
+      "keyword_hit": true,
+      "pass": true
+    },
+    {
+      "id": "H03",
+      "question": "What must happen for a shipment with a High risk score?",
+      "unanswerable": false,
+      "top_similarity": 0.733,
+      "cited_docs": [
+        "carrier_contracts",
+        "mitigation_playbook"
+      ],
+      "seconds": 9.7,
+      "answer": "According to [Source 1: mitigation_playbook, 5. Risk Score Thresholds], for a shipment with a High risk score (50-74), the required actions are:\n\n1. Notify customer\n2. Recommend mitigation\n\nAdditionally, all actions for High and Critical shipments require documentation in the audit log.",
+      "retrieval_hit": true,
+      "wrongly_declined": false,
+      "has_citation": true,
+      "keyword_hit": true,
+      "pass": true
+    },
+    {
+      "id": "H04",
+      "question": "What transit time does CMA-CGM commit to between Dubai and Singapore?",
+      "unanswerable": false,
+      "top_similarity": 0.734,
+      "cited_docs": [
+        "carrier_contracts"
+      ],
+      "seconds": 2.4,
+      "answer": "10 days \u00b1 1 day. (Source: [Source 1: carrier_contracts, CMA-CGM])",
+      "retrieval_hit": true,
+      "wrongly_declined": false,
+      "has_citation": true,
+      "keyword_hit": true,
+      "pass": true
+    },
+    {
+      "id": "H05",
+      "question": "How long do we have to file a claim after delivery?",
+      "unanswerable": false,
+      "top_similarity": 0.661,
+      "cited_docs": [
+        "carrier_contracts",
+        "mitigation_playbook",
+        "notification_templates"
+      ],
+      "seconds": 5.0,
+      "answer": "30 days after delivery, as stated in Source 2: carrier_contracts, General SLA Policy (All Carriers) - \"Claims must be filed within 30 days of delivery.\"",
+      "retrieval_hit": true,
+      "wrongly_declined": false,
+      "has_citation": true,
+      "keyword_hit": true,
+      "pass": true
+    },
+    {
+      "id": "H06",
+      "question": "Which template confirms that a delayed shipment has been delivered?",
+      "unanswerable": false,
+      "top_similarity": 0.775,
+      "cited_docs": [
+        "mitigation_playbook",
+        "notification_templates"
+      ],
+      "seconds": 5.0,
+      "answer": "TEMPLATE-05: Shipment Delivered (Post-Delay)\n\nSource: [Source 1: notification_templates, TEMPLATE-05: Shipment Delivered (Post-Delay)]",
+      "retrieval_hit": true,
+      "wrongly_declined": false,
+      "has_citation": true,
+      "keyword_hit": true,
+      "pass": true
+    },
+    {
+      "id": "H07",
+      "question": "What on-time guarantee does Evergreen offer?",
+      "unanswerable": true,
+      "top_similarity": 0.564,
+      "cited_docs": [],
+      "seconds": 0.0,
+      "answer": "I could not find relevant information in the available sources (mitigation playbook, carrier contracts, notification templates) to answer this question.",
+      "declined": true,
+      "pass": true
+    },
+    {
+      "id": "H08",
+      "question": "What is the phone number of the MSC support desk?",
+      "unanswerable": true,
+      "top_similarity": 0.48,
+      "cited_docs": [],
+      "seconds": 0.0,
+      "answer": "I could not find relevant information in the available sources (mitigation playbook, carrier contracts, notification templates) to answer this question.",
+      "declined": true,
+      "pass": true
+    },
+    {
+      "id": "H09",
+      "question": "How many ships does MaerskLine own?",
+      "unanswerable": true,
+      "top_similarity": 0.561,
+      "cited_docs": [],
+      "seconds": 0.0,
+      "answer": "I could not find relevant information in the available sources (mitigation playbook, carrier contracts, notification templates) to answer this question.",
+      "declined": true,
+      "pass": true
+    },
+    {
+      "id": "H10",
+      "question": "What is the fuel surcharge for air shipments?",
+      "unanswerable": true,
+      "top_similarity": 0.61,
+      "cited_docs": [],
+      "seconds": 0.7,
+      "answer": "I could not find relevant information in the available sources (mitigation playbook, carrier contracts, notification templates) to answer this question.",
+      "declined": true,
+      "pass": true
+    }
+  ]
+}

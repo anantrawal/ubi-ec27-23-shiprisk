@@ -120,9 +120,12 @@ Run `docker compose exec -T backend python /app/ai/rag/eval_rag.py`. Details are
 | Metric | Result |
 |---|---|
 | Questions (unanswerable) | 15 (3) |
-| Retrieval hit rate, top 4 | TO FILL |
-| Answer correctness (expected keyword present) | TO FILL |
-| Unanswerable questions declined | TO FILL |
+| Retrieval hit rate, top 4 | 12 of 12 |
+| Answer correctness (expected keyword present) | 11 of 12 (10 of 12 in an earlier run) |
+| Unanswerable questions declined | 3 of 3 |
+| Second set, not used for tuning (`--holdout`) | 6 of 6 retrieved, 5 of 6 correct, 4 of 4 declined |
+
+Measured on 31 December 2026. Every wrong result was a refusal of a question the documents do answer.
 
 ## 11. Screenshots
 
@@ -140,4 +143,5 @@ See [docs/screenshots](docs/screenshots).
 - All data is synthetic. The score is a set of rules, not a trained model.
 - The pipeline uses pandas locally. It has not been run on Databricks or PySpark.
 - A 3B model can embellish, so every recommendation is a draft for the Lead to check against the trace.
+- The assistant sometimes declines a question that the documents do answer.
 - Retrieval compares every chunk in Python, which suits a small corpus only.

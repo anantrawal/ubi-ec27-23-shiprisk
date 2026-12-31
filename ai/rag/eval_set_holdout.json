@@ -1,0 +1,85 @@
+[
+  {
+    "id": "H01",
+    "question": "How quickly must a customer be told about a strike?",
+    "expected_contains": [
+      "2 hours"
+    ],
+    "unanswerable": false,
+    "source": "mitigation_playbook"
+  },
+  {
+    "id": "H02",
+    "question": "When is a customs hold escalated?",
+    "expected_contains": [
+      "5 days"
+    ],
+    "unanswerable": false,
+    "source": "mitigation_playbook"
+  },
+  {
+    "id": "H03",
+    "question": "What must happen for a shipment with a High risk score?",
+    "expected_contains": [
+      "notify customer",
+      "notify the customer"
+    ],
+    "unanswerable": false,
+    "source": "mitigation_playbook"
+  },
+  {
+    "id": "H04",
+    "question": "What transit time does CMA-CGM commit to between Dubai and Singapore?",
+    "expected_contains": [
+      "10 days"
+    ],
+    "unanswerable": false,
+    "source": "carrier_contracts"
+  },
+  {
+    "id": "H05",
+    "question": "How long do we have to file a claim after delivery?",
+    "expected_contains": [
+      "30 days"
+    ],
+    "unanswerable": false,
+    "source": "carrier_contracts"
+  },
+  {
+    "id": "H06",
+    "question": "Which template confirms that a delayed shipment has been delivered?",
+    "expected_contains": [
+      "TEMPLATE-05"
+    ],
+    "unanswerable": false,
+    "source": "notification_templates"
+  },
+  {
+    "id": "H07",
+    "question": "What on-time guarantee does Evergreen offer?",
+    "expected_contains": [],
+    "unanswerable": true,
+    "source": null
+  },
+  {
+    "id": "H08",
+    "question": "What is the phone number of the MSC support desk?",
+    "expected_contains": [],
+    "unanswerable": true,
+    "source": null
+  },
+  {
+    "id": "H09",
+    "question": "How many ships does MaerskLine own?",
+    "expected_contains": [],
+    "unanswerable": true,
+    "source": null
+  },
+  {
+    "id": "H10",
+    "question": "What is the fuel surcharge for air shipments?",
+    "expected_contains": [],
+    "unanswerable": true,
+    "source": null
+  }
+]

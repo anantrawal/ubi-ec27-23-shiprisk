@@ -103,7 +103,10 @@ NOT_FOUND_RESPONSE = (
     "to answer this question."
 )
 
-SIMILARITY_THRESHOLD = 0.3
+# Below this similarity the question is treated as outside the corpus. Set from the evaluation
+# set: unanswerable questions scored at most 0.571, answerable ones at least 0.621.
+SIMILARITY_THRESHOLD = 0.6
+REFUSAL = "NOT_FOUND"      # what the model is told to reply when the sources lack the answer
 
 
 def ask_rag(question: str) -> ChatResponse:
@@ -132,7 +135,8 @@ def ask_rag(question: str) -> ChatResponse:
 
     context = "\n\n".join(context_parts)
     prompt = f"""You are a logistics control tower assistant for ShipRisk.
-Answer ONLY using the provided source documents. If the answer is not in the sources, say so clearly.
+Answer ONLY using the source documents below.
+If the sources do not state the answer, reply with exactly {REFUSAL} and nothing else. Do not guess.
 Always reference the source(s) you used.
 
 Sources:
@@ -147,4 +151,6 @@ Answer:"""
     except Exception as e:
         answer = f"[LLM unavailable: {e}] Based on retrieved sources: {context_parts[0][:300]}"
 
+    if REFUSAL in answer[:40]:
+        return ChatResponse(answer=NOT_FOUND_RESPONSE, citations=[])
     return ChatResponse(answer=answer, citations=citations)

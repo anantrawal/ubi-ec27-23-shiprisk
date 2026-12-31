@@ -4,6 +4,7 @@ ShipRisk - RAG evaluation (AC-04 citations, AC-12 unanswerable questions).
 Run inside the backend container:
     docker compose exec -T backend python /app/ai/rag/eval_rag.py
     docker compose exec -T backend python /app/ai/rag/eval_rag.py --retrieval-only   # fast, no LLM
+    docker compose exec -T backend python /app/ai/rag/eval_rag.py --holdout          # 10 questions not used for tuning
 
 Writes ai/rag/eval_results.json (the folder is mounted, so it appears in the repo).
 """
@@ -33,7 +34,8 @@ def declined(answer: str) -> bool:
 
 def main():
     retrieval_only = "--retrieval-only" in sys.argv
-    questions = json.loads((HERE / "eval_set.json").read_text())
+    holdout = "--holdout" in sys.argv
+    questions = json.loads((HERE / ("eval_set_holdout.json" if holdout else "eval_set.json")).read_text())
     rows = []
     print(f"similarity threshold = {SIMILARITY_THRESHOLD} | mode = {'retrieval only' if retrieval_only else 'full'}\n")
 
@@ -55,7 +57,8 @@ def main():
             row["declined"] = declined(answer) if not retrieval_only else sim < SIMILARITY_THRESHOLD
             row["pass"] = row["declined"]
         else:
-            row["retrieval_hit"] = q["source"] in cited_docs
+            row["retrieval_hit"] = q["source"] in {c["doc_name"] for c in top}   # independent of the model
+            row["wrongly_declined"] = not retrieval_only and declined(answer)
             row["has_citation"] = len(cited_docs) > 0
             row["keyword_hit"] = any(k.lower() in answer.lower() for k in q["expected_contains"]) if not retrieval_only else None
             row["pass"] = row["retrieval_hit"] and row["has_citation"] and (retrieval_only or row["keyword_hit"])
@@ -63,13 +66,16 @@ def main():
         flag = "PASS" if row["pass"] else "FAIL"
         kind = "unanswerable" if q["unanswerable"] else "answerable  "
         print(f'{flag}  {q["id"]} {kind} sim={sim:.3f}  {q["question"][:62]}')
+        if not row["pass"]:
+            print(f"      answer: {answer[:200]!r}")
 
     ans = [r for r in rows if not r["unanswerable"]]
     una = [r for r in rows if r["unanswerable"]]
     summary = {
         "questions": len(rows), "answerable": len(ans), "unanswerable": len(una),
         "retrieval_hit_rate": round(sum(r["retrieval_hit"] for r in ans) / len(ans), 3),
-        "citation_rate": round(sum(r["has_citation"] for r in ans) / len(ans), 3),
+        "answers_given": sum(not r["wrongly_declined"] for r in ans),
+        "answers_given_with_citation": sum(r["has_citation"] and not r["wrongly_declined"] for r in ans),
         "answer_keyword_rate": None if retrieval_only else round(sum(bool(r["keyword_hit"]) for r in ans) / len(ans), 3),
         "unanswerable_declined_rate": round(sum(r["declined"] for r in una) / len(una), 3),
         "similarity_threshold": SIMILARITY_THRESHOLD,
@@ -79,7 +85,7 @@ def main():
     sims_a = sorted(r["top_similarity"] for r in ans); sims_u = sorted(r["top_similarity"] for r in una)
     print(f"\nanswerable   top similarity: min {sims_a[0]}  max {sims_a[-1]}")
     print(f"unanswerable top similarity: min {sims_u[0]}  max {sims_u[-1]}   (threshold must sit between these)")
-    out = HERE / ("eval_results_retrieval.json" if retrieval_only else "eval_results.json")
+    out = HERE / ("eval_results" + ("_holdout" if holdout else "") + ("_retrieval" if retrieval_only else "") + ".json")
     out.write_text(json.dumps({"summary": summary, "results": rows}, indent=2))
     print(f"\nsaved {out.name}")
 

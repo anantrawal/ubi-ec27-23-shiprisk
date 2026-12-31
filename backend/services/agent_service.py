@@ -135,7 +135,8 @@ def _ollama_json(prompt: str) -> str:
                 "stream": False,
                 "format": "json",
                 "keep_alive": "30m",
-                "options": {"temperature": 0.2, "num_predict": 500},
+                # fixed seed and zero temperature: the same facts give the same draft
+                "options": {"temperature": 0, "seed": 42, "num_predict": 500},
             },
             timeout=300,
         )
