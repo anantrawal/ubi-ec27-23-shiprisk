@@ -137,6 +137,8 @@ Measured on 31 December 2026. Every wrong result was a refusal of a question the
 
 ![AI assistant](docs/screenshots/05_ai_assistant.png)
 
+![Shipment timeline](docs/screenshots/06_shipment_timeline.png)
+
 ## 12. Acknowledgements and AI assistance
 
 - **Claude (Anthropic)** generated most of the code, tests and diagrams, helped debug the Docker setup, and drafted
